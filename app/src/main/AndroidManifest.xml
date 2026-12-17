@@ -32,10 +32,9 @@
         </activity>
 
         <activity
-            android:name=".ShareSheetActivity"
+            android:name=".FormatSheetActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:launchMode="singleTask"
             android:theme="@style/Theme.A2DL.Sheet">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -45,7 +44,7 @@
         </activity>
 
         <service
-            android:name=".DownloadService"
+            android:name=".QueueService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

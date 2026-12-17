@@ -1,0 +1,47 @@
+2A DL
+Copyright (C) 2026 Mohamed Amara
+
+This program is free software: you can redistribute it and/or modify it under the terms of
+the GNU General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version. The full license text is in LICENSE.
+
+--------------------------------------------------------------------------------
+Third-party code and attribution
+--------------------------------------------------------------------------------
+
+Parts of this project are adapted from YTDLnis by deniscerri
+(https://github.com/deniscerri/ytdlnis), which is licensed under GPL-3.0.
+
+Reference version: YTDLnis 1.9.1.1.
+
+Adapted files in this repository:
+
+  app/src/main/java/com/mohamed8omara/a2dl/FormatSelector.java
+      Format ordering, quality presets and fallback chains, adapted from
+      app/src/main/java/com/deniscerri/ytdl/util/FormatUtil.kt and
+      app/src/main/java/com/deniscerri/ytdl/database/models/Format.kt
+
+  app/src/main/java/com/mohamed8omara/a2dl/QueueItem.java
+  app/src/main/java/com/mohamed8omara/a2dl/QueueService.java
+      Queue states and the "one active download, the rest wait" model, adapted from
+      app/src/main/java/com/deniscerri/ytdl/util/DownloadQueueUtil.kt and
+      app/src/main/java/com/deniscerri/ytdl/database/models/DownloadItem.kt
+
+The format sheet layout follows the structure of
+app/src/main/java/com/deniscerri/ytdl/ui/downloadcard/FormatSelectionBottomSheetDialog.kt
+
+Everything else (all UI code, the SQLite queue, the download service, storage handling and
+the settings screen) is written for 2A DL and is not copied from YTDLnis.
+
+Because YTDLnis is GPL-3.0 and this project links against GPL-3.0 components
+(youtubedl-android), the whole project is distributed under GPL-3.0.
+
+--------------------------------------------------------------------------------
+Other components
+--------------------------------------------------------------------------------
+
+yt-dlp (https://github.com/yt-dlp/yt-dlp) - The Unlicense.
+youtubedl-android (https://github.com/yausername/youtubedl-android) - GPL-3.0.
+FFmpeg, bundled through youtubedl-android - GPL-3.0 build.
+QuickJS (https://bellard.org/quickjs/) - MIT, bundled through youtubedl-android.
+AndroidX and Material Components for Android - Apache License 2.0.

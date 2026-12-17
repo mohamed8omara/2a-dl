@@ -1,4 +1,4 @@
-package com.mohamed8omara.a2dl;
+package com.a2.a2dl;
 
 import android.content.Context;
 import android.content.SharedPreferences;

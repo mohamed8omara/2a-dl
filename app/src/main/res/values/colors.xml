@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#F5F6F8</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="text">#12151A</color>
-    <color name="text_muted">#6B7280</color>
-    <color name="brand">#2F6BFF</color>
+    <color name="bg">#FDFBFF</color>
+    <color name="surface">#FDFBFF</color>
+    <color name="surface_variant">#E7E0EC</color>
+    <color name="text">#1B1B1F</color>
+    <color name="text_muted">#49454F</color>
+    <color name="brand">#3B5BDB</color>
     <color name="brand_text">#FFFFFF</color>
-    <color name="divider">#E4E6EB</color>
+    <color name="brand_container">#DDE1FF</color>
+    <color name="on_brand_container">#001453</color>
+    <color name="divider">#CAC4D0</color>
 </resources>

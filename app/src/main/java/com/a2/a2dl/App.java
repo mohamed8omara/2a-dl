@@ -1,9 +1,11 @@
-package com.mohamed8omara.a2dl;
+package com.a2.a2dl;
 
 import android.app.Application;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.os.Build;
+
+import com.google.android.material.color.DynamicColors;
 
 public class App extends Application {
 
@@ -12,6 +14,7 @@ public class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        DynamicColors.applyToActivitiesIfAvailable(this);
         createChannel();
         Engine.start(this);
     }

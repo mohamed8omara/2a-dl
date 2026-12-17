@@ -1,55 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.A2DL" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorPrimary">@color/brand</item>
-        <item name="android:colorAccent">@color/brand</item>
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
+    <style name="Theme.A2DL" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorOnPrimary">@color/brand_text</item>
+        <item name="colorPrimaryContainer">@color/brand_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_brand_container</item>
+        <item name="colorSecondaryContainer">@color/brand_container</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorOnSurfaceVariant">@color/text_muted</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
-    <style name="Theme.A2DL.Sheet" parent="android:Theme.Material.Light.Dialog.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+    <style name="Theme.A2DL.Sheet" parent="Theme.Material3.DayNight.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.A2DL.BottomSheet</item>
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorOnSurfaceVariant">@color/text_muted</item>
+        <item name="colorSecondaryContainer">@color/brand_container</item>
         <item name="android:windowIsFloating">false</item>
-        <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:colorAccent">@color/brand</item>
+    </style>
+
+    <style name="Widget.A2DL.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/surface</item>
+        <item name="shapeAppearance">@style/Shape.A2DL.Sheet</item>
+    </style>
+
+    <style name="Shape.A2DL.Sheet" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
     </style>
 
     <style name="Text.Title" parent="">
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:textSize">26sp</item>
         <item name="android:textStyle">bold</item>
     </style>
 
     <style name="Text.Body" parent="">
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:textSize">15sp</item>
     </style>
 
     <style name="Text.Muted" parent="">
-        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:textSize">13sp</item>
-    </style>
-
-    <style name="Button.Primary" parent="android:Widget.Material.Button">
-        <item name="android:background">@drawable/btn_primary</item>
-        <item name="android:textColor">@color/brand_text</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:stateListAnimator">@null</item>
-    </style>
-
-    <style name="Button.Ghost" parent="android:Widget.Material.Button">
-        <item name="android:background">@drawable/btn_ghost</item>
-        <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>

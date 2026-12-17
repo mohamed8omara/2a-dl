@@ -1,4 +1,4 @@
-package com.mohamed8omara.a2dl;
+package com.a2.a2dl;
 
 import android.content.Context;
 import android.util.Log;
@@ -8,6 +8,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest;
 import com.yausername.youtubedl_android.YoutubeDLResponse;
 
 import java.io.File;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,13 +20,6 @@ import kotlin.jvm.functions.Function3;
 public final class Engine {
 
     private static final String TAG = "A2DL/Engine";
-
-    public static final String Q_BEST = "best";
-    public static final String Q_1080 = "1080";
-    public static final String Q_720 = "720";
-    public static final String Q_480 = "480";
-    public static final String Q_M4A = "m4a";
-    public static final String Q_MP3 = "mp3";
 
     public interface Progress {
         void onProgress(int percent, long etaSeconds, String line);
@@ -98,15 +92,37 @@ public final class Engine {
         }
     }
 
-    public static String download(Context context, String url, String quality, File outDir,
-                                  String processId, final Progress progress) throws Exception {
+    /** Metadata only: title plus the raw JSON dump of the first item. */
+    public static String dumpJson(Context context, String url) throws Exception {
+        YoutubeDLRequest request = new YoutubeDLRequest(url);
+        request.addOption("--dump-single-json");
+        request.addOption("--no-playlist");
+        request.addOption("--no-warnings");
+        YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
+        return response.getOut();
+    }
+
+    public static String download(Context context, String url, String formatSelector,
+                                  List<String> extraArgs, File outDir, String processId,
+                                  final Progress progress) throws Exception {
         YoutubeDLRequest request = new YoutubeDLRequest(url);
         request.addOption("--no-playlist");
         request.addOption("--newline");
         request.addOption("--no-mtime");
         request.addOption("--no-warnings");
         request.addOption("-o", new File(outDir, "%(title).120B [%(id)s].%(ext)s").getAbsolutePath());
-        applyQuality(request, quality);
+        request.addOption("-f", formatSelector);
+        if (extraArgs != null) {
+            for (int i = 0; i < extraArgs.size(); i++) {
+                String arg = extraArgs.get(i);
+                if (arg.startsWith("--") && i + 1 < extraArgs.size() && !extraArgs.get(i + 1).startsWith("--")) {
+                    request.addOption(arg, extraArgs.get(i + 1));
+                    i++;
+                } else {
+                    request.addOption(arg);
+                }
+            }
+        }
 
         Function3<Float, Long, String, Unit> callback = new Function3<Float, Long, String, Unit>() {
             @Override
@@ -122,33 +138,5 @@ public final class Engine {
 
         YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, processId, callback);
         return response.getOut();
-    }
-
-    private static boolean isAudio(String quality) {
-        return Q_M4A.equals(quality) || Q_MP3.equals(quality);
-    }
-
-    private static void applyQuality(YoutubeDLRequest request, String quality) {
-        if (Q_1080.equals(quality)) {
-            request.addOption("-f", "bv*[height<=1080]+ba/b[height<=1080]/b");
-        } else if (Q_720.equals(quality)) {
-            request.addOption("-f", "bv*[height<=720]+ba/b[height<=720]/b");
-        } else if (Q_480.equals(quality)) {
-            request.addOption("-f", "bv*[height<=480]+ba/b[height<=480]/b");
-        } else if (Q_M4A.equals(quality)) {
-            request.addOption("-f", "ba[ext=m4a]/ba/b");
-            request.addOption("--extract-audio");
-            request.addOption("--audio-format", "m4a");
-        } else if (Q_MP3.equals(quality)) {
-            request.addOption("-f", "ba/b");
-            request.addOption("--extract-audio");
-            request.addOption("--audio-format", "mp3");
-        } else {
-            request.addOption("-f", "bv*+ba/b");
-        }
-
-        if (!isAudio(quality)) {
-            request.addOption("--merge-output-format", "mp4");
-        }
     }
 }

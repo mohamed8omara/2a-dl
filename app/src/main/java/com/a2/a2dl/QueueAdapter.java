@@ -1,0 +1,131 @@
+package com.a2.a2dl;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Pending queue rows: waiting, running and paused downloads. */
+public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
+
+    public interface Actions {
+        void onPause(QueueItem item);
+
+        void onResume(QueueItem item);
+
+        void onCancel(QueueItem item);
+    }
+
+    private final List<QueueItem> items = new ArrayList<>();
+    private final Actions actions;
+
+    public QueueAdapter(Actions actions) {
+        this.actions = actions;
+    }
+
+    public void submit(List<QueueItem> next) {
+        items.clear();
+        if (next != null) items.addAll(next);
+        notifyDataSetChanged();
+    }
+
+    @NonNull
+    @Override
+    public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_queue, parent, false);
+        return new VH(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull VH holder, int position) {
+        holder.bind(items.get(position), actions);
+    }
+
+    @Override
+    public int getItemCount() {
+        return items.size();
+    }
+
+    static class VH extends RecyclerView.ViewHolder {
+        private final TextView title;
+        private final TextView meta;
+        private final LinearProgressIndicator progress;
+        private final MaterialButton primary;
+        private final MaterialButton secondary;
+
+        VH(@NonNull View itemView) {
+            super(itemView);
+            title = itemView.findViewById(R.id.tv_title);
+            meta = itemView.findViewById(R.id.tv_meta);
+            progress = itemView.findViewById(R.id.progress);
+            primary = itemView.findViewById(R.id.btn_primary);
+            secondary = itemView.findViewById(R.id.btn_secondary);
+        }
+
+        void bind(final QueueItem item, final Actions actions) {
+            title.setText(item.title == null || item.title.isEmpty() ? item.url : item.title);
+
+            String status = itemView.getContext().getString(statusLabel(item.status));
+            StringBuilder info = new StringBuilder(item.label == null ? "" : item.label);
+            if (info.length() > 0) info.append(" · ");
+            info.append(status);
+            if (QueueItem.STATUS_ACTIVE.equals(item.status) && item.progress >= 0) {
+                info.append(" · ").append(item.progress).append("%");
+            }
+            meta.setText(info.toString());
+
+            if (QueueItem.STATUS_ACTIVE.equals(item.status)) {
+                progress.setVisibility(View.VISIBLE);
+                if (item.progress < 0) {
+                    progress.setIndeterminate(true);
+                } else {
+                    progress.setIndeterminate(false);
+                    progress.setProgressCompat(item.progress, true);
+                }
+            } else if (QueueItem.STATUS_PAUSED.equals(item.status)) {
+                progress.setVisibility(View.VISIBLE);
+                progress.setIndeterminate(false);
+                progress.setProgressCompat(Math.max(item.progress, 0), false);
+            } else {
+                progress.setVisibility(View.GONE);
+            }
+
+            boolean paused = QueueItem.STATUS_PAUSED.equals(item.status);
+            primary.setText(paused ? R.string.action_resume : R.string.action_pause);
+            primary.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (QueueItem.STATUS_PAUSED.equals(item.status)) actions.onResume(item);
+                    else actions.onPause(item);
+                }
+            });
+            secondary.setVisibility(View.VISIBLE);
+            secondary.setText(R.string.action_cancel);
+            secondary.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    actions.onCancel(item);
+                }
+            });
+        }
+
+        private int statusLabel(String status) {
+            if (QueueItem.STATUS_ACTIVE.equals(status)) return R.string.status_active;
+            if (QueueItem.STATUS_PAUSED.equals(status)) return R.string.status_paused;
+            if (QueueItem.STATUS_DONE.equals(status)) return R.string.status_done;
+            if (QueueItem.STATUS_ERROR.equals(status)) return R.string.status_error;
+            if (QueueItem.STATUS_CANCELED.equals(status)) return R.string.status_canceled;
+            return R.string.status_queued;
+        }
+    }
+}
