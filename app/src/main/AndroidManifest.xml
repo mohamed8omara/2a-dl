@@ -35,11 +35,12 @@
             android:name=".FormatSheetActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:theme="@style/Theme.A2DL.Sheet">
+            android:theme="@style/Theme.A2DL.Transparent">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/*" />
             </intent-filter>
         </activity>
 

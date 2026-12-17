@@ -5,18 +5,47 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.os.Build;
 
-import com.google.android.material.color.DynamicColors;
-
 public class App extends Application {
 
     public static final String CHANNEL_DOWNLOADS = "downloads";
 
     @Override
     public void onCreate() {
+        installCrashHandler();
         super.onCreate();
-        DynamicColors.applyToActivitiesIfAvailable(this);
-        createChannel();
-        Engine.start(this);
+        Diag.log(this, "App.onCreate");
+        // Dynamic system colours are deliberately not applied: the Material3 dynamic-colour
+        // callbacks run inside the framework's activity creation, where a theme mismatch
+        // cannot be caught and takes the whole app down.
+        try {
+            createChannel();
+        } catch (Throwable tr) {
+            Diag.log(this, "notification channel failed: " + tr.getClass().getSimpleName());
+        }
+        try {
+            Engine.start(this);
+        } catch (Throwable tr) {
+            CrashLog.write(this, "engine start", tr);
+        }
+    }
+
+    private void installCrashHandler() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(Thread thread, Throwable error) {
+                try {
+                    CrashLog.write(App.this, "uncaught (" + thread.getName() + ")", error);
+                    App.this.getSharedPreferences("a2dl", MODE_PRIVATE).edit()
+                            .putString("last_crash", error.getClass().getSimpleName()
+                                    + ": " + error.getMessage())
+                            .putLong("last_crash_at", System.currentTimeMillis())
+                            .apply();
+                } catch (Throwable ignored) {
+                }
+                if (previous != null) previous.uncaughtException(thread, error);
+            }
+        });
     }
 
     private void createChannel() {

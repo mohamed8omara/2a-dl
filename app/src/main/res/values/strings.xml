@@ -64,4 +64,12 @@
 
     <string name="channel_downloads">التنزيلات</string>
     <string name="saved_to_downloads">اتحفظ في Downloads/2A DL</string>
+    <string name="clipboard_prompt">تحب تنزّل اللينك اللي في الكليبورد؟</string>
+    <string name="clipboard_download">تنزيل</string>
+    <string name="clipboard_dismiss">تجاهل</string>
+    <string name="diag_title">سجل التشخيص</string>
+    <string name="diag_empty">مفيش أحداث لسه</string>
+    <string name="diag_copy">نسخ</string>
+    <string name="diag_clear">مسح</string>
+    <string name="diag_copied">اتنسخ</string>
 </resources>

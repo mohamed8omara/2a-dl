@@ -2,6 +2,7 @@ package com.a2.a2dl;
 
 import android.content.ClipData;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -63,11 +64,39 @@ public class FormatSheetActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.sheet_format);
+        try {
+            setContentView(R.layout.sheet_format);
+            start();
+        } catch (Throwable tr) {
+            Diag.log(this, "sheet crash: " + shortError(tr));
+            Toast.makeText(this, "خطأ في فتح النافذة: " + shortError(tr), Toast.LENGTH_LONG).show();
+            finish();
+        }
+    }
 
-        String found = firstUrl(incomingText(getIntent()));
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        try {
+            start();
+        } catch (Throwable tr) {
+            Diag.log(this, "sheet crash onNewIntent: " + shortError(tr));
+        }
+    }
+
+    private void start() {
+        Intent intent = getIntent();
+        String incoming = incomingText(intent);
+        Diag.log(this, describe(intent, incoming));
+
+        String found = firstUrl(incoming);
+        if (found == null && intent != null && intent.getData() != null) {
+            found = firstUrl(intent.getData().toString());
+        }
         if (found == null) {
-            Toast.makeText(this, R.string.invalid_link, Toast.LENGTH_SHORT).show();
+            Diag.log(this, "no url found in share intent");
+            Toast.makeText(this, R.string.invalid_link, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -88,6 +117,16 @@ public class FormatSheetActivity extends AppCompatActivity {
         buildKindChips();
         applyKind(FormatSelector.KIND_VIDEO);
 
+        View scrim = findViewById(R.id.sheet_scrim);
+        if (scrim != null) {
+            scrim.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    finish();
+                }
+            });
+        }
+
         findViewById(R.id.btn_cancel).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -102,6 +141,22 @@ public class FormatSheetActivity extends AppCompatActivity {
         });
 
         fetchMetadata();
+    }
+
+    private String describe(Intent intent, String text) {
+        if (intent == null) return "share: null intent";
+        String action = String.valueOf(intent.getAction());
+        String type = String.valueOf(intent.getType());
+        String data = intent.getData() == null ? "none" : intent.getData().toString();
+        int length = text == null ? 0 : text.length();
+        String head = text == null ? "" : text.substring(0, Math.min(60, text.length()));
+        return "share: action=" + action + " type=" + type + " data=" + data
+                + " textLen=" + length + " head=" + head;
+    }
+
+    private String shortError(Throwable tr) {
+        String message = tr.getMessage();
+        return tr.getClass().getSimpleName() + (message == null ? "" : ": " + message);
     }
 
     @Override
@@ -121,6 +176,8 @@ public class FormatSheetActivity extends AppCompatActivity {
             CharSequence item = clip.getItemAt(0).getText();
             if (item != null) return item.toString();
         }
+        Uri data = intent.getData();
+        if (data != null) return data.toString();
         return null;
     }
 
@@ -219,7 +276,10 @@ public class FormatSheetActivity extends AppCompatActivity {
             @Override
             public void run() {
                 Engine.start(FormatSheetActivity.this);
-                if (!Engine.awaitReady(120)) return;
+                if (!Engine.awaitReady(120)) {
+                    Diag.log(FormatSheetActivity.this, "metadata: engine not ready");
+                    return;
+                }
                 try {
                     String json = Engine.dumpJson(FormatSheetActivity.this, link);
                     if (json == null || json.trim().isEmpty()) return;
@@ -241,8 +301,8 @@ public class FormatSheetActivity extends AppCompatActivity {
                             }
                         }
                     });
-                } catch (Throwable ignored) {
-                    // Keep the host name as the title; the download can still be queued.
+                } catch (Throwable tr) {
+                    Diag.log(FormatSheetActivity.this, "metadata failed: " + shortError(tr));
                 }
             }
         }, "a2dl-meta").start();
@@ -262,6 +322,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         item.createdAt = System.currentTimeMillis();
 
         QueueService.enqueue(this, item);
+        Diag.log(this, "queued " + item.url + " as " + item.label);
         Toast.makeText(this, R.string.in_queue, Toast.LENGTH_SHORT).show();
         finish();
     }

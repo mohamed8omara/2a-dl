@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -38,6 +39,10 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private TextView tvEngine;
     private TextView tvAbout;
     private MaterialButton btnUpdate;
+    private View clipboardCard;
+    private TextView clipboardUrl;
+    private TextView tvDiag;
+    private String pendingClipUrl = "";
 
     private QueueDb db;
     private QueueAdapter queueAdapter;
@@ -47,7 +52,21 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        try {
+            setContentView(R.layout.activity_main);
+        } catch (Throwable tr) {
+            showStartupError(tr);
+            return;
+        }
+        try {
+            init();
+        } catch (Throwable tr) {
+            CrashLog.write(this, "main init", tr);
+            showStartupError(tr);
+        }
+    }
+
+    private void init() {
 
         Engine.start(this);
         db = new QueueDb(this);
@@ -59,6 +78,9 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         tvEngine = findViewById(R.id.tv_engine_version);
         tvAbout = findViewById(R.id.tv_about);
         btnUpdate = findViewById(R.id.btn_update);
+        clipboardCard = findViewById(R.id.clipboard_card);
+        clipboardUrl = findViewById(R.id.clipboard_url);
+        tvDiag = findViewById(R.id.tv_diag);
 
         list.setLayoutManager(new LinearLayoutManager(this));
 
@@ -136,8 +158,55 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
         tvAbout.setText(getString(R.string.settings_about_value, BuildConfig.VERSION_NAME));
 
+        findViewById(R.id.btn_clip_download).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (pendingClipUrl.isEmpty()) return;
+                Diag.log(MainActivity.this, "clipboard suggestion accepted: " + pendingClipUrl);
+                FormatSheetActivity.open(MainActivity.this, pendingClipUrl);
+                hideClipboardCard();
+            }
+        });
+
+        findViewById(R.id.btn_clip_dismiss).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!pendingClipUrl.isEmpty()) {
+                    getSharedPreferences("a2dl", MODE_PRIVATE).edit()
+                            .putString("dismissed_clip", pendingClipUrl).apply();
+                }
+                hideClipboardCard();
+            }
+        });
+
+        findViewById(R.id.btn_diag_copy).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) return;
+                StringBuilder sb = new StringBuilder();
+                for (String line : Diag.read(MainActivity.this)) sb.append(line).append('\n');
+                cm.setPrimaryClip(ClipData.newPlainText("2A DL diag", sb.toString()));
+                Toast.makeText(MainActivity.this, R.string.diag_copied, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        findViewById(R.id.btn_diag_clear).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Diag.clear(MainActivity.this);
+                getSharedPreferences("a2dl", MODE_PRIVATE).edit()
+                        .remove("last_crash").remove("last_crash_at").apply();
+                renderDiag();
+            }
+        });
+
+        Diag.log(this, "app start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.APPLICATION_ID + ")");
+
         requestNotificationPermission();
+        requestLegacyStoragePermission();
         bootstrapEngine();
+        surfaceLastCrash();
     }
 
     @Override
@@ -145,6 +214,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         super.onResume();
         QueueBus.add(this);
         reload();
+        checkClipboard();
     }
 
     @Override
@@ -178,6 +248,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
         if (settings) {
             empty.setVisibility(View.GONE);
+            renderDiag();
             return;
         }
 
@@ -194,6 +265,111 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             empty.setText(R.string.queue_empty);
         }
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+
+    /** Last-resort screen: shows the failure instead of letting the app die. */
+    private void showStartupError(Throwable error) {
+        try {
+            String report = CrashLog.buildReport(this, "startup", error);
+            CrashLog.write(this, "startup", error);
+
+            ScrollView scroll = new ScrollView(this);
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            int pad = (int) (16 * getResources().getDisplayMetrics().density);
+            column.setPadding(pad, pad * 2, pad, pad);
+
+            TextView heading = new TextView(this);
+            heading.setText("2A DL مقفولش، بس حصل خطأ في البداية");
+            heading.setTextSize(18);
+            heading.setPadding(0, 0, 0, pad);
+            column.addView(heading);
+
+            TextView details = new TextView(this);
+            details.setText(report);
+            details.setTextSize(11);
+            details.setTypeface(android.graphics.Typeface.MONOSPACE);
+            details.setTextIsSelectable(true);
+            column.addView(details);
+
+            MaterialButton copy = new MaterialButton(this);
+            copy.setText("نسخ التفاصيل");
+            copy.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("2A DL crash", report));
+                        Toast.makeText(MainActivity.this, R.string.diag_copied, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+            column.addView(copy);
+
+            TextView where = new TextView(this);
+            where.setText("الملف: Downloads/2A DL/" + CrashLog.FILE_NAME);
+            where.setTextSize(12);
+            column.addView(where);
+
+            scroll.addView(column);
+            setContentView(scroll);
+        } catch (Throwable ignored) {
+            // Nothing else to do; at least the app stays alive.
+        }
+    }
+
+    private void checkClipboard() {
+        try {
+            ClipboardManager clipboard =
+                    (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard == null || !clipboard.hasPrimaryClip()) {
+                hideClipboardCard();
+                return;
+            }
+            ClipData clip = clipboard.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                hideClipboardCard();
+                return;
+            }
+            CharSequence text = clip.getItemAt(0).coerceToText(this);
+            String url = FormatSheetActivity.firstUrl(text == null ? null : text.toString());
+            if (url == null) {
+                hideClipboardCard();
+                return;
+            }
+            String dismissed = getSharedPreferences("a2dl", MODE_PRIVATE)
+                    .getString("dismissed_clip", "");
+            if (url.equals(dismissed)) {
+                hideClipboardCard();
+                return;
+            }
+            pendingClipUrl = url;
+            clipboardUrl.setText(url);
+            clipboardCard.setVisibility(View.VISIBLE);
+        } catch (Throwable tr) {
+            Diag.log(this, "clipboard check failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void hideClipboardCard() {
+        pendingClipUrl = "";
+        if (clipboardCard != null) clipboardCard.setVisibility(View.GONE);
+    }
+
+    private void renderDiag() {
+        if (tvDiag == null) return;
+        List<String> entries = Diag.read(this);
+        if (entries.isEmpty()) {
+            tvDiag.setText(R.string.diag_empty);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        int limit = Math.min(entries.size(), 15);
+        for (int i = 0; i < limit; i++) {
+            sb.append(entries.get(i)).append('\n');
+        }
+        tvDiag.setText(sb.toString().trim());
     }
 
     private void pasteAndOpen() {
@@ -300,6 +476,29 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 });
             }
         }, "a2dl-engine-update").start();
+    }
+
+    private void surfaceLastCrash() {
+        try {
+            long at = getSharedPreferences("a2dl", MODE_PRIVATE).getLong("last_crash_at", 0);
+            String what = getSharedPreferences("a2dl", MODE_PRIVATE).getString("last_crash", "");
+            if (at <= 0 || System.currentTimeMillis() - at > 24L * 60 * 60 * 1000) return;
+            Diag.log(this, "previous crash: " + what);
+            if (tabs != null && tabs.getTabAt(TAB_SETTINGS) != null) {
+                tabs.getTabAt(TAB_SETTINGS).select();
+            }
+            Toast.makeText(this, "التطبيق قفل آخر مرة. سجل التشخيص تحت.", Toast.LENGTH_LONG).show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void requestLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return;
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 43);
     }
 
     private void requestNotificationPermission() {

@@ -1,0 +1,69 @@
+package com.a2.a2dl;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Small rolling log of what the app tried to do, shown in Settings.
+ * It exists so a "nothing happened" share can be explained without a debugger.
+ */
+public final class Diag {
+
+    private static final String PREF = "a2dl_diag";
+    private static final String KEY = "entries";
+    private static final int MAX = 60;
+    private static final SimpleDateFormat TIME = new SimpleDateFormat("dd/MM HH:mm:ss", Locale.US);
+
+    private Diag() {
+    }
+
+    public static synchronized void log(Context context, String message) {
+        try {
+            SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(PREF, Context.MODE_PRIVATE);
+            List<String> entries = readRaw(prefs);
+            String line = TIME.format(new Date()) + "  " + message;
+            entries.add(0, line);
+            while (entries.size() > MAX) entries.remove(entries.size() - 1);
+            JSONArray array = new JSONArray();
+            for (String entry : entries) array.put(entry);
+            prefs.edit().putString(KEY, array.toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static List<String> read(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        return readRaw(prefs);
+    }
+
+    public static void clear(Context context) {
+        context.getApplicationContext()
+                .getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .edit().remove(KEY).apply();
+    }
+
+    private static List<String> readRaw(SharedPreferences prefs) {
+        List<String> entries = new ArrayList<>();
+        String raw = prefs.getString(KEY, null);
+        if (raw == null || raw.isEmpty()) return entries;
+        try {
+            JSONArray array = new JSONArray(raw);
+            for (int i = 0; i < array.length(); i++) {
+                String value = array.optString(i, null);
+                if (value != null) entries.add(value);
+            }
+        } catch (Throwable ignored) {
+        }
+        return entries;
+    }
+}

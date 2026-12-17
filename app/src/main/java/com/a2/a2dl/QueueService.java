@@ -45,7 +45,8 @@ public class QueueService extends Service {
 
     public static void enqueue(Context context, QueueItem item) {
         QueueDb db = new QueueDb(context);
-        db.insert(item);
+        long id = db.insert(item);
+        Diag.log(context, "queue: enqueued #" + id + " " + item.formatArgs());
         start(context);
         QueueBus.notifyChanged();
     }
@@ -153,10 +154,12 @@ public class QueueService extends Service {
             return;
         }
 
+        Diag.log(this, "queue: start #" + item.id + " " + item.formatArgs());
         final String processId = "q" + item.id + "-" + System.currentTimeMillis();
         currentProcess = processId;
         try {
             if (!Engine.awaitReady(240)) {
+                Diag.log(this, "queue: engine not ready: " + Engine.initError());
                 throw new IllegalStateException("engine not ready: " + Engine.initError());
             }
             List<String> extra = FormatSelector.extraArgs(item.kind, item.container, item.quality);
@@ -183,6 +186,7 @@ public class QueueService extends Service {
             if (output == null) throw new IllegalStateException("no output file produced");
             Uri uri = Media.save(this, output);
             db.setDone(item.id, output.getName(), uri.toString(), output.length());
+            Diag.log(this, "queue: done #" + item.id + " -> " + output.getName());
 
             Store.Item history = new Store.Item();
             history.title = output.getName();
@@ -199,7 +203,10 @@ public class QueueService extends Service {
                     || QueueItem.STATUS_CANCELED.equals(status);
             if (!handled) {
                 Log.e(TAG, "download failed", tr);
-                db.setError(item.id, tail(tr.getMessage()));
+                String message = tail(tr.getMessage());
+                Diag.log(this, "queue: error #" + item.id + " " + tr.getClass().getSimpleName()
+                        + ": " + message);
+                db.setError(item.id, message);
             }
         } finally {
             deleteRecursive(tmp);
