@@ -289,6 +289,7 @@ public class FormatSheetActivity extends AppCompatActivity {
                     JSONObject object = new JSONObject(line);
                     final String title = object.optString("title", "");
                     final String uploader = object.optString("uploader", "");
+                    final java.util.Set<Integer> heights = heightsOf(object);
                     if (title.isEmpty()) return;
                     mediaTitle = title;
                     runOnUiThread(new Runnable() {
@@ -299,6 +300,7 @@ public class FormatSheetActivity extends AppCompatActivity {
                             if (!uploader.isEmpty()) {
                                 tvMeta.setText(uploader + " · " + hostOf(link));
                             }
+                            applyAvailability(heights);
                         }
                     });
                 } catch (Throwable tr) {
@@ -306,6 +308,76 @@ public class FormatSheetActivity extends AppCompatActivity {
                 }
             }
         }, "a2dl-meta").start();
+    }
+
+    /** Every video height the site actually offers for this link, from the metadata dump. */
+    private java.util.Set<Integer> heightsOf(JSONObject object) {
+        java.util.Set<Integer> heights = new java.util.HashSet<>();
+        try {
+            org.json.JSONArray formats = object.optJSONArray("formats");
+            if (formats == null) return heights;
+            for (int i = 0; i < formats.length(); i++) {
+                JSONObject format = formats.optJSONObject(i);
+                if (format == null) continue;
+                String vcodec = format.optString("vcodec", "");
+                if (vcodec.isEmpty() || "none".equals(vcodec)) continue;
+                int height = format.optInt("height", 0);
+                if (height > 0) heights.add(height);
+            }
+        } catch (Throwable tr) {
+            Diag.log(this, "heights parse failed: " + shortError(tr));
+        }
+        return heights;
+    }
+
+    /**
+     * Greys out the qualities this video does not offer, so a pick can never fail for a level
+     * the site never had. "best" always stays available.
+     */
+    private void applyAvailability(java.util.Set<Integer> heights) {
+        if (heights == null || heights.isEmpty() || chipsQuality == null) return;
+        int maxHeight = 0;
+        for (Integer value : heights) {
+            if (value != null && value > maxHeight) maxHeight = value;
+        }
+        for (int i = 0; i < chipsQuality.getChildCount(); i++) {
+            View child = chipsQuality.getChildAt(i);
+            if (!(child instanceof Chip)) continue;
+            Chip chip = (Chip) child;
+            String tag = chip.getTag() == null ? "" : String.valueOf(chip.getTag());
+            if (tag.isEmpty() || "best".equals(tag)) continue;
+            int height;
+            try {
+                height = Integer.parseInt(tag);
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            boolean offered = false;
+            for (Integer available : heights) {
+                if (available != null && available >= height) {
+                    offered = true;
+                    break;
+                }
+            }
+            chip.setEnabled(offered);
+            chip.setAlpha(offered ? 1f : 0.4f);
+            if (!offered && chip.isChecked()) {
+                selectBestQuality();
+            }
+        }
+        Diag.log(this, "available heights up to " + maxHeight + "p");
+    }
+
+    private void selectBestQuality() {
+        for (int i = 0; i < chipsQuality.getChildCount(); i++) {
+            View child = chipsQuality.getChildAt(i);
+            if (!(child instanceof Chip)) continue;
+            Chip chip = (Chip) child;
+            if (chip.getTag() != null && "best".equals(String.valueOf(chip.getTag()))) {
+                chip.setChecked(true);
+                return;
+            }
+        }
     }
 
     private void enqueue() {

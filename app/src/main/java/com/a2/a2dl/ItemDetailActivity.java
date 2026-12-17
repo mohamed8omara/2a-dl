@@ -34,6 +34,7 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
     private MaterialButton primary;
     private MaterialButton secondary;
     private MaterialButton open;
+    private MaterialButton login;
 
     public static void open(android.content.Context context, long id) {
         Intent intent = new Intent(context, ItemDetailActivity.class);
@@ -60,6 +61,7 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             primary = findViewById(R.id.detail_primary);
             secondary = findViewById(R.id.detail_secondary);
             open = findViewById(R.id.detail_open);
+            login = findViewById(R.id.detail_login);
 
             findViewById(R.id.detail_back).setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -161,6 +163,17 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             @Override
             public void onClick(View v) {
                 send(QueueService.ACTION_CANCEL);
+            }
+        });
+
+        final String failedUrl = item.url;
+        boolean needsLogin = failed && ErrorTranslator.needsLogin(item.error);
+        login.setVisibility(needsLogin ? View.VISIBLE : View.GONE);
+        login.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(ItemDetailActivity.this, LoginWebViewActivity.class)
+                        .putExtra(LoginWebViewActivity.EXTRA_URL, failedUrl));
             }
         });
 

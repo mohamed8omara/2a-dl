@@ -94,6 +94,14 @@
     <string name="detail_source">المصدر</string>
     <string name="detail_location">مكان الحفظ</string>
     <string name="detail_created">أضيف في</string>
+    <string name="url_hint">الصق أو اكتب اللينك هنا</string>
+    <string name="url_paste">لصق</string>
+    <string name="url_download">تنزيل</string>
+    <string name="url_empty">مفيش لينك في الخانة. الصق لينك أو اكتبه الأول.</string>
+    <string name="url_pasted">اللينك اتلزق — عدّله لو عايز وبعدها دوس تنزيل</string>
+    <string name="cookies_saved_for">الكوكيز اتحفظت لـ %1$s</string>
+    <string name="detail_login">تسجيل دخول الموقع ده</string>
+    <string name="detail_login_hint">الموقع ده محتاج تسجيل دخول. سجّل من هنا وبعدها دوس «إعادة محاولة».</string>
     <string name="settings_connections">عدد الاتصالات</string>
     <string name="settings_connections_hint">للمواقع اللي بتنزّل على أجزاء (زي يوتيوب). كل ما زاد، زادت السرعة، بس بعض المواقع بتحظر الاتصالات الكتير.</string>
     <string name="resume_all">استكمال الكل</string>

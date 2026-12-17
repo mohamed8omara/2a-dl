@@ -26,6 +26,15 @@ public final class ErrorTranslator {
         return translate(raw).text();
     }
 
+    /** True when the failure is the site asking for a signed-in session. */
+    public static boolean needsLogin(String raw) {
+        String text = raw == null ? "" : raw.toLowerCase(Locale.US);
+        return contains(text, "--cookies", "cookies for the authentication", "login required",
+                "requires authentication", "sign in to", "please log in", "login_required",
+                "http error 403", "forbidden", "confirm you're not a bot", "confirm you are not a bot",
+                "not a bot");
+    }
+
     public static Message translate(String raw) {
         String text = raw == null ? "" : raw.toLowerCase(Locale.US);
 

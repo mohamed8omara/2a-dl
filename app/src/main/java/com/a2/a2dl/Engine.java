@@ -84,6 +84,25 @@ public final class Engine {
         return status == YoutubeDL.UpdateStatus.DONE;
     }
 
+    /**
+     * Cookies plus the two headers that make a signed-in download look like the browser that
+     * signed in: the site's own Referer and the exact user agent the sign-in browser used.
+     * Nothing is added for sites the cookies file has no entry for.
+     */
+    private static void addCookieOptions(Context context, YoutubeDLRequest request, String url) {
+        if (!Cookies.exists(context)) return;
+        request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
+        if (!Cookies.hasSite(context, url)) return;
+        String agent = Cookies.userAgent(context, url);
+        if (agent != null && !agent.isEmpty()) {
+            request.addOption("--user-agent", agent);
+        }
+        String origin = Cookies.originOf(url);
+        if (origin != null) {
+            request.addOption("--referer", origin);
+        }
+    }
+
     public static boolean cancel(String processId) {
         try {
             return YoutubeDL.getInstance().destroyProcessById(processId);
@@ -105,9 +124,7 @@ public final class Engine {
         if (connections > 1) {
             request.addOption("--concurrent-fragments", String.valueOf(connections));
         }
-        if (Cookies.exists(context)) {
-            request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
-        }
+        addCookieOptions(context, request, url);
         YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
         return response.getOut();
     }
@@ -121,9 +138,7 @@ public final class Engine {
         request.addOption("--no-mtime");
         request.addOption("--no-warnings");
         request.addOption("-o", new File(outDir, "%(title).100B.%(ext)s").getAbsolutePath());
-        if (Cookies.exists(context)) {
-            request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
-        }
+        addCookieOptions(context, request, url);
         request.addOption("-f", formatSelector);
         if (extraArgs != null) {
             for (int i = 0; i < extraArgs.size(); i++) {

@@ -20,7 +20,8 @@ public final class FormatSelector {
     public static final String KIND_AUDIO = "audio";
 
     /** Highest first, as in YTDLnis' video format presets. */
-    public static final String[] VIDEO_HEIGHTS = {"best", "2160", "1440", "1080", "720", "480", "360"};
+    public static final String[] VIDEO_HEIGHTS =
+            {"best", "2160", "1440", "1080", "720", "480", "360", "240", "144"};
     public static final String[] VIDEO_CONTAINERS = {"auto", "mp4", "mkv", "webm"};
     public static final String[] VIDEO_CODECS = {"auto", "h264", "vp9", "av1"};
     public static final String[] AUDIO_FORMATS = {"m4a", "mp3", "opus", "flac"};

@@ -27,6 +27,12 @@ public final class Cookies {
 
     public static final String FILE_NAME = "cookies.txt";
     private static final String HEADER = "# Netscape HTTP Cookie File";
+    private static final String HTTP_ONLY = "#HttpOnly_";
+    private static final String UA_PREFIX = "cookie_ua_";
+    private static final String[] TWO_PART_SUFFIXES = {
+            "co.uk", "org.uk", "ac.uk", "co.jp", "ne.jp", "or.jp", "co.in", "co.eg", "com.eg",
+            "com.au", "net.au", "org.au", "co.nz", "com.br", "com.mx", "com.tr", "com.sa",
+            "com.kw", "com.qa", "co.za", "com.ua", "co.kr", "com.sg", "com.my", "com.hk", "com.tw"};
     private static final long ONE_YEAR = 365L * 24 * 60 * 60;
 
     private Cookies() {
@@ -84,37 +90,49 @@ public final class Cookies {
     }
 
     /**
-     * Adds the cookies of one site to the existing file, replacing that site's old lines.
-     * {@code cookieHeader} is what CookieManager.getCookie() returns: "a=1; b=2".
+     * Adds the cookies of one site to the existing file, replacing that site's old lines and
+     * keeping every other site's lines untouched (including {@code #HttpOnly_} cookies imported
+     * from a browser export).
+     *
+     * <p>Each header is what {@code CookieManager.getCookie()} returns for a URL on that site:
+     * "a=1; b=2". Only the site's own cookies are ever passed in, so nothing from a third-party
+     * domain ends up in the file.
      */
-    public static boolean mergeFromHeader(Context context, String url, String cookieHeader)
+    public static boolean mergeFromHeader(Context context, String url, String... headers)
             throws Exception {
         String host = hostOf(url);
-        if (host == null || cookieHeader == null || cookieHeader.trim().isEmpty()) return false;
-        String domain = host.startsWith("www.") ? host.substring(4) : host;
+        if (host == null) return false;
+        String domain = siteOf(url);
+        if (domain == null) return false;
 
-        List<String> lines = readLines(context);
         List<String> kept = new ArrayList<>();
-        for (String line : lines) {
-            if (line.startsWith("#") || line.trim().isEmpty()) continue;
-            String[] parts = line.split("\t");
+        for (String line : readLines(context)) {
+            String data = dataLine(line);
+            if (data == null) continue;
+            String[] parts = data.split("\t");
             if (parts.length < 7) continue;
             String lineDomain = parts[0].startsWith(".") ? parts[0].substring(1) : parts[0];
-            if (lineDomain.equalsIgnoreCase(domain) || lineDomain.endsWith("." + domain)) continue;
+            if (sameSite(lineDomain, domain)) continue;
             kept.add(line);
         }
 
         long expiry = System.currentTimeMillis() / 1000L + ONE_YEAR;
+        Set<String> seen = new LinkedHashSet<>();
         int added = 0;
-        for (String pair : cookieHeader.split(";")) {
-            String trimmed = pair.trim();
-            int eq = trimmed.indexOf('=');
-            if (eq <= 0) continue;
-            String name = trimmed.substring(0, eq).trim();
-            String value = trimmed.substring(eq + 1).trim();
-            if (name.isEmpty()) continue;
-            kept.add("." + domain + "\tTRUE\t/\tTRUE\t" + expiry + "\t" + name + "\t" + value);
-            added++;
+        if (headers != null) {
+            for (String header : headers) {
+                if (header == null) continue;
+                for (String pair : header.split(";")) {
+                    String trimmed = pair.trim();
+                    int eq = trimmed.indexOf('=');
+                    if (eq <= 0) continue;
+                    String name = trimmed.substring(0, eq).trim();
+                    String value = trimmed.substring(eq + 1).trim();
+                    if (name.isEmpty() || !seen.add(name)) continue;
+                    kept.add("." + domain + "\tTRUE\t/\tTRUE\t" + expiry + "\t" + name + "\t" + value);
+                    added++;
+                }
+            }
         }
         if (added == 0) return false;
 
@@ -131,12 +149,96 @@ public final class Cookies {
         return true;
     }
 
+    /** A cookie line, with the {@code #HttpOnly_} prefix removed; null for comments and blanks. */
+    private static String dataLine(String line) {
+        if (line == null) return null;
+        if (line.trim().isEmpty()) return null;
+        String data = line.startsWith(HTTP_ONLY) ? line.substring(HTTP_ONLY.length()) : line;
+        if (data.startsWith("#")) return null;
+        return data;
+    }
+
+    /** The registrable site of a URL: "m.youtube.com" -> "youtube.com". */
+    public static String siteOf(String url) {
+        String host = hostOf(url);
+        if (host == null || host.isEmpty()) return null;
+        for (String prefix : new String[]{"www.", "m.", "mobile.", "web."}) {
+            if (host.startsWith(prefix) && host.length() > prefix.length()) {
+                host = host.substring(prefix.length());
+                break;
+            }
+        }
+        String[] labels = host.split("\\.");
+        if (labels.length <= 2) return host;
+        String lastTwo = labels[labels.length - 2] + "." + labels[labels.length - 1];
+        for (String twoPart : TWO_PART_SUFFIXES) {
+            if (lastTwo.equals(twoPart)) {
+                return labels[labels.length - 3] + "." + lastTwo;
+            }
+        }
+        return lastTwo;
+    }
+
+    private static boolean sameSite(String a, String b) {
+        if (a == null || b == null) return false;
+        String left = a.toLowerCase(Locale.US);
+        String right = b.toLowerCase(Locale.US);
+        return left.equals(right) || left.endsWith("." + right);
+    }
+
+    /** True when the cookies file holds cookies for this URL's site. */
+    public static boolean hasSite(Context context, String url) {
+        String site = siteOf(url);
+        if (site == null || !exists(context)) return false;
+        for (String line : readLines(context)) {
+            String data = dataLine(line);
+            if (data == null) continue;
+            String[] parts = data.split("\t");
+            if (parts.length < 7) continue;
+            String lineDomain = parts[0].startsWith(".") ? parts[0].substring(1) : parts[0];
+            if (sameSite(lineDomain, site)) return true;
+        }
+        return false;
+    }
+
+    /** The user agent the sign-in browser used, kept per site so the download matches it. */
+    public static void saveUserAgent(Context context, String url, String userAgent) {
+        String site = siteOf(url);
+        if (site == null || userAgent == null || userAgent.isEmpty()) return;
+        prefs(context).edit().putString(UA_PREFIX + site, userAgent).apply();
+    }
+
+    public static String userAgent(Context context, String url) {
+        String site = siteOf(url);
+        if (site == null) return null;
+        return prefs(context).getString(UA_PREFIX + site, null);
+    }
+
+    /** Scheme and host of a URL, for the Referer header: "https://www.site.com/". */
+    public static String originOf(String url) {
+        try {
+            URL parsed = new URL(url);
+            String host = parsed.getHost();
+            if (host == null) return null;
+            String scheme = parsed.getProtocol() == null ? "https" : parsed.getProtocol();
+            return scheme + "://" + host + "/";
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static android.content.SharedPreferences prefs(Context context) {
+        return context.getApplicationContext()
+                .getSharedPreferences("a2dl", Context.MODE_PRIVATE);
+    }
+
     /** Sites present in the cookies file, for the settings screen. */
     public static List<String> domains(Context context) {
         Set<String> domains = new LinkedHashSet<>();
         for (String line : readLines(context)) {
-            if (line.startsWith("#") || line.trim().isEmpty()) continue;
-            String[] parts = line.split("\t");
+            String data = dataLine(line);
+            if (data == null) continue;
+            String[] parts = data.split("\t");
             if (parts.length < 1) continue;
             String domain = parts[0].startsWith(".") ? parts[0].substring(1) : parts[0];
             if (!domain.isEmpty()) domains.add(domain);
@@ -147,8 +249,9 @@ public final class Cookies {
     public static int cookieCount(Context context) {
         int count = 0;
         for (String line : readLines(context)) {
-            if (line.startsWith("#") || line.trim().isEmpty()) continue;
-            if (line.split("\t").length >= 7) count++;
+            String data = dataLine(line);
+            if (data == null) continue;
+            if (data.split("\t").length >= 7) count++;
         }
         return count;
     }

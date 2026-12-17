@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -43,6 +44,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private TextView tvAbout;
     private MaterialButton btnUpdate;
     private View clipboardCard;
+    private View urlCard;
+    private EditText urlInput;
     private TextView clipboardUrl;
     private TextView tvDiag;
     private TextView tvCookies;
@@ -84,6 +87,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         tvAbout = findViewById(R.id.tv_about);
         btnUpdate = findViewById(R.id.btn_update);
         clipboardCard = findViewById(R.id.clipboard_card);
+        urlCard = findViewById(R.id.url_card);
+        urlInput = findViewById(R.id.url_input);
         clipboardUrl = findViewById(R.id.clipboard_url);
         tvDiag = findViewById(R.id.tv_diag);
         tvCookies = findViewById(R.id.tv_cookies_status);
@@ -137,6 +142,9 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
                 currentTab = tab.getPosition();
+                if (urlCard != null) {
+                    urlCard.setVisibility(tab.getPosition() == 2 ? View.GONE : View.VISIBLE);
+                }
                 reload();
             }
 
@@ -155,6 +163,32 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 pasteAndOpen();
             }
         });
+
+        if (urlInput != null) {
+            urlInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                @Override
+                public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                    startTypedLink();
+                    return true;
+                }
+            });
+        }
+        if (findViewById(R.id.btn_url_paste) != null) {
+            findViewById(R.id.btn_url_paste).setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pasteIntoField();
+                }
+            });
+        }
+        if (findViewById(R.id.btn_url_download) != null) {
+            findViewById(R.id.btn_url_download).setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startTypedLink();
+                }
+            });
+        }
 
         btnUpdate.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -463,6 +497,60 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             setContentView(scroll);
         } catch (Throwable ignored) {
             // Nothing else to do; at least the app stays alive.
+        }
+    }
+
+    /** Puts whatever link is on the clipboard into the field, so it can be edited first. */
+    private void pasteIntoField() {
+        try {
+            ClipboardManager clipboard =
+                    (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard == null || !clipboard.hasPrimaryClip()) {
+                Toast.makeText(this, R.string.url_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ClipData clip = clipboard.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                Toast.makeText(this, R.string.url_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            CharSequence text = clip.getItemAt(0).coerceToText(this);
+            String raw = text == null ? "" : text.toString().trim();
+            String url = FormatSheetActivity.firstUrl(raw);
+            String value = url == null ? raw : url;
+            if (value.isEmpty()) {
+                Toast.makeText(this, R.string.url_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (urlInput != null) {
+                urlInput.setText(value);
+                urlInput.setSelection(value.length());
+            }
+            Diag.log(this, "clipboard pasted into field");
+            Toast.makeText(this, R.string.url_pasted, Toast.LENGTH_SHORT).show();
+        } catch (Throwable tr) {
+            Diag.log(this, "paste failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    /** Opens the format sheet for whatever link is typed in the field. */
+    private void startTypedLink() {
+        try {
+            String typed = urlInput == null || urlInput.getText() == null
+                    ? "" : urlInput.getText().toString().trim();
+            if (typed.isEmpty()) {
+                Toast.makeText(this, R.string.url_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String url = FormatSheetActivity.firstUrl(typed);
+            if (url == null) {
+                Toast.makeText(this, R.string.invalid_link, Toast.LENGTH_LONG).show();
+                return;
+            }
+            Diag.log(this, "typed link: " + url);
+            FormatSheetActivity.open(this, url);
+        } catch (Throwable tr) {
+            Diag.log(this, "typed link failed: " + tr.getClass().getSimpleName());
         }
     }
 

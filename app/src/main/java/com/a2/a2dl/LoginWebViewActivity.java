@@ -25,6 +25,8 @@ import androidx.appcompat.app.AppCompatActivity;
  */
 public class LoginWebViewActivity extends AppCompatActivity {
 
+    public static final String EXTRA_URL = "url";
+
     private WebView webView;
     private EditText urlField;
     private TextView status;
@@ -93,7 +95,14 @@ public class LoginWebViewActivity extends AppCompatActivity {
                 }
             });
 
-            webView.loadUrl("https://m.youtube.com/");
+            String start = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_URL);
+            if (start == null || start.trim().isEmpty()) {
+                start = "https://m.youtube.com/";
+            } else if (!start.startsWith("http")) {
+                start = "https://" + start;
+            }
+            String origin = Cookies.originOf(start);
+            webView.loadUrl(origin == null ? start : origin);
         } catch (Throwable tr) {
             CrashLog.write(this, "login browser", tr);
             Toast.makeText(this, "متصفح الدخول مشتغلش على الجهاز ده.", Toast.LENGTH_LONG).show();
@@ -112,7 +121,9 @@ public class LoginWebViewActivity extends AppCompatActivity {
         try {
             String cookies = CookieManager.getInstance().getCookie(currentUrl);
             int count = Cookies.parseHeader(cookies).size();
-            status.setText("الكوكيز المتاحة للموقع ده: " + count);
+            String site = Cookies.siteOf(currentUrl);
+            status.setText("الكوكيز المتاحة للموقع ده: " + count
+                    + (site == null ? "" : " (" + site + ")"));
         } catch (Throwable ignored) {
         }
     }
@@ -120,12 +131,18 @@ public class LoginWebViewActivity extends AppCompatActivity {
     private void saveCookies() {
         try {
             String url = webView.getUrl() == null ? currentUrl : webView.getUrl();
-            String cookies = CookieManager.getInstance().getCookie(url);
-            boolean saved = Cookies.mergeFromHeader(this, url, cookies);
+            CookieManager cookieManager = CookieManager.getInstance();
+            // Same site only: the page's own cookies plus the ones the site set at its root.
+            String pageCookies = cookieManager.getCookie(url);
+            String origin = Cookies.originOf(url);
+            String rootCookies = origin == null || origin.equals(url) ? null : cookieManager.getCookie(origin);
+            boolean saved = Cookies.mergeFromHeader(this, url, pageCookies, rootCookies);
             if (saved) {
-                CookieManager.getInstance().flush();
-                Diag.log(this, "cookies saved for " + Cookies.hostOf(url));
-                Toast.makeText(this, R.string.cookies_imported, Toast.LENGTH_LONG).show();
+                cookieManager.flush();
+                Cookies.saveUserAgent(this, url, webView.getSettings().getUserAgentString());
+                Diag.log(this, "cookies saved for " + Cookies.siteOf(url));
+                Toast.makeText(this, getString(R.string.cookies_saved_for, Cookies.siteOf(url)),
+                        Toast.LENGTH_LONG).show();
                 finish();
             } else {
                 Toast.makeText(this, "مفيش كوكيز محفوظة للموقع ده. اتأكد إنك عملت تسجيل دخول.", Toast.LENGTH_LONG).show();
