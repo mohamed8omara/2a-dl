@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -33,13 +34,23 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
     private static final int TAB_QUEUE = 0;
     private static final int TAB_HISTORY = 1;
-    private static final int TAB_SETTINGS = 2;
+    private static final int TAB_BROWSER = 2;
+    private static final int TAB_SETTINGS = 3;
     private static final int REQ_COOKIES = 51;
 
     private TabLayout tabs;
     private RecyclerView list;
     private TextView empty;
     private ScrollView settingsPanel;
+    private View browserPanel;
+    private View browserFrame;
+    private android.widget.FrameLayout browserContainer;
+    private View browserHome;
+    private final java.util.List<String> browserFound = new java.util.ArrayList<>();
+    private boolean browserPrivate = false;
+    private WebView browserWeb;
+    private EditText browserAddress;
+    private boolean browserStarted = false;
     private TextView tvEngine;
     private TextView tvAbout;
     private MaterialButton btnUpdate;
@@ -83,6 +94,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         list = findViewById(R.id.list);
         empty = findViewById(R.id.empty);
         settingsPanel = findViewById(R.id.settings_panel);
+        browserPanel = findViewById(R.id.browser_panel);
         tvEngine = findViewById(R.id.tv_engine_version);
         tvAbout = findViewById(R.id.tv_about);
         btnUpdate = findViewById(R.id.btn_update);
@@ -137,13 +149,15 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
         tabs.addTab(tabs.newTab().setText(R.string.tab_queue));
         tabs.addTab(tabs.newTab().setText(R.string.tab_history));
+        tabs.addTab(tabs.newTab().setText(R.string.tab_browser));
         tabs.addTab(tabs.newTab().setText(R.string.tab_settings));
         tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
                 currentTab = tab.getPosition();
                 if (urlCard != null) {
-                    urlCard.setVisibility(tab.getPosition() == 2 ? View.GONE : View.VISIBLE);
+                    urlCard.setVisibility(
+                            tab.getPosition() <= TAB_HISTORY ? View.VISIBLE : View.GONE);
                 }
                 reload();
             }
@@ -449,8 +463,18 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
     private void reload() {
         boolean settings = currentTab == TAB_SETTINGS;
+        boolean browser = currentTab == TAB_BROWSER;
         settingsPanel.setVisibility(settings ? View.VISIBLE : View.GONE);
-        list.setVisibility(settings ? View.GONE : View.VISIBLE);
+        if (browserPanel != null) {
+            browserPanel.setVisibility(browser ? View.VISIBLE : View.GONE);
+        }
+        list.setVisibility(settings || browser ? View.GONE : View.VISIBLE);
+
+        if (browser) {
+            empty.setVisibility(View.GONE);
+            setupBrowser();
+            return;
+        }
 
         if (settings) {
             empty.setVisibility(View.GONE);
@@ -578,6 +602,567 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         } catch (Throwable tr) {
             Diag.log(this, "typed link failed: " + tr.getClass().getSimpleName());
         }
+    }
+
+    /** The in-app browser: browse, sign in, then send the page straight to the download sheet. */
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private void setupBrowser() {
+        if (browserStarted) return;
+        browserStarted = true;
+        try {
+            browserFrame = findViewById(R.id.browser_web_frame);
+            browserContainer = (android.widget.FrameLayout) browserFrame;
+            browserHome = findViewById(R.id.browser_home);
+            browserAddress = findViewById(R.id.browser_address);
+            if (browserFrame == null) return;
+
+            browserWeb = new WebView(this);
+            browserContainer.addView(browserWeb, new android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+
+            android.webkit.WebSettings settings = browserWeb.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setSaveFormData(false);
+            settings.setSavePassword(false);
+            settings.setLoadWithOverviewMode(true);
+            settings.setUseWideViewPort(true);
+
+            android.webkit.CookieManager cookies = android.webkit.CookieManager.getInstance();
+            cookies.setAcceptCookie(true);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                cookies.setAcceptThirdPartyCookies(browserWeb, true);
+            }
+
+            Blocking.load(this);
+            browserWeb.setWebViewClient(new android.webkit.WebViewClient() {
+                @Override
+                public android.webkit.WebResourceResponse shouldInterceptRequest(
+                        WebView view, android.webkit.WebResourceRequest request) {
+                    try {
+                        String url = request == null || request.getUrl() == null
+                                ? null : request.getUrl().toString();
+                        if (url == null) return null;
+                        String host = android.net.Uri.parse(url).getHost();
+                        if (host != null && !Blocking.isOffFor(MainActivity.this, url)) {
+                            Blocking.Kind kind = Blocking.kindOf(MainActivity.this, host);
+                            if (kind != null) {
+                                Blocking.count(MainActivity.this, kind);
+                                return new android.webkit.WebResourceResponse(
+                                        "text/plain", "utf-8",
+                                        new java.io.ByteArrayInputStream(new byte[0]));
+                            }
+                        }
+                        collectMedia(url);
+                    } catch (Throwable ignored) {
+                    }
+                    return null;
+                }
+
+                @Override
+                public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                    super.onPageStarted(view, url, icon);
+                    if (browserAddress != null && url != null) browserAddress.setText(url);
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    if (browserAddress != null && url != null) browserAddress.setText(url);
+                    if (!browserPrivate && url != null) {
+                        BrowserStore.visited(MainActivity.this, view.getTitle(), url);
+                    }
+                    showBrowserHome(false);
+                    renderBrowserHome();
+                    updateBrowserBar();
+                }
+            });
+            browserWeb.setWebChromeClient(new android.webkit.WebChromeClient() {
+                @Override
+                public void onReceivedTitle(WebView view, String title) {
+                    super.onReceivedTitle(view, title);
+                    if (browserAddress != null && view.getUrl() != null) {
+                        browserAddress.setText(view.getUrl());
+                    }
+                }
+            });
+            browserWeb.setDownloadListener(new android.webkit.DownloadListener() {
+                @Override
+                public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                            String mimetype, long contentLength) {
+                    Diag.log(MainActivity.this, "browser download request: " + url);
+                    sendLinkToDownload(url);
+                }
+            });
+
+            if (browserAddress != null) {
+                browserAddress.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                    @Override
+                    public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                        openTypedAddress();
+                        return true;
+                    }
+                });
+            }
+            wireBrowserButton(R.id.browser_go, new Runnable() {
+                @Override
+                public void run() {
+                    openTypedAddress();
+                }
+            });
+            wireBrowserButton(R.id.browser_back, new Runnable() {
+                @Override
+                public void run() {
+                    if (browserWeb != null && browserWeb.canGoBack()) browserWeb.goBack();
+                }
+            });
+            wireBrowserButton(R.id.browser_forward, new Runnable() {
+                @Override
+                public void run() {
+                    if (browserWeb != null && browserWeb.canGoForward()) browserWeb.goForward();
+                }
+            });
+            wireBrowserButton(R.id.browser_reload, new Runnable() {
+                @Override
+                public void run() {
+                    if (browserWeb != null) browserWeb.reload();
+                }
+            });
+            wireBrowserButton(R.id.browser_home_btn, new Runnable() {
+                @Override
+                public void run() {
+                    showBrowserHome(true);
+                }
+            });
+            wireBrowserButton(R.id.browser_media, new Runnable() {
+                @Override
+                public void run() {
+                    showFoundMedia();
+                }
+            });
+            wireBrowserButton(R.id.browser_menu, new Runnable() {
+                @Override
+                public void run() {
+                    showBrowserMenu();
+                }
+            });
+            wireBrowserButton(R.id.browser_download, new Runnable() {
+                @Override
+                public void run() {
+                    downloadCurrentPage();
+                }
+            });
+            wireBrowserButton(R.id.browser_add_shortcut, new Runnable() {
+                @Override
+                public void run() {
+                    addCurrentAsShortcut();
+                }
+            });
+
+            showBrowserHome(true);
+            renderBrowserHome();
+            Diag.log(this, "browser ready");
+        } catch (Throwable tr) {
+            CrashLog.write(this, "browser tab", tr);
+            Toast.makeText(this, "المتصفح مشتغلش على الجهاز ده.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void wireBrowserButton(int id, final Runnable action) {
+        View view = findViewById(id);
+        if (view == null) return;
+        view.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    action.run();
+                } catch (Throwable tr) {
+                    Diag.log(MainActivity.this, "browser action failed: " + tr.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
+    private void showBrowserHome(boolean home) {
+        if (browserHome != null) browserHome.setVisibility(home ? View.VISIBLE : View.GONE);
+        if (browserFrame != null) browserFrame.setVisibility(home ? View.GONE : View.VISIBLE);
+        if (home && browserWeb != null) browserWeb.stopLoading();
+        if (browserAddress != null && home) browserAddress.setText("");
+        renderBrowserHome();
+    }
+
+    private void renderBrowserHome() {
+        try {
+            View shortcutsView = findViewById(R.id.browser_shortcuts);
+            if (shortcutsView instanceof com.google.android.material.chip.ChipGroup) {
+                com.google.android.material.chip.ChipGroup group =
+                        (com.google.android.material.chip.ChipGroup) shortcutsView;
+                group.removeAllViews();
+                java.util.List<BrowserStore.Entry> shortcuts = BrowserStore.shortcuts(this);
+                for (final BrowserStore.Entry entry : shortcuts) {
+                    com.google.android.material.chip.Chip chip =
+                            (com.google.android.material.chip.Chip)
+                                    getLayoutInflater().inflate(R.layout.view_chip, group, false);
+                    chip.setId(View.generateViewId());
+                    chip.setText(entry.label());
+                    chip.setCheckable(false);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            loadInBrowser(entry.url);
+                        }
+                    });
+                    chip.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override
+                        public boolean onLongClick(View v) {
+                            BrowserStore.removeShortcut(MainActivity.this, entry.url);
+                            renderBrowserHome();
+                            return true;
+                        }
+                    });
+                    group.addView(chip);
+                }
+            }
+
+            View recentView = findViewById(R.id.browser_recent_list);
+            if (recentView instanceof android.widget.LinearLayout) {
+                android.widget.LinearLayout list = (android.widget.LinearLayout) recentView;
+                list.removeAllViews();
+                java.util.List<BrowserStore.Entry> recent = BrowserStore.recent(this);
+                if (recent.isEmpty()) {
+                    TextView emptyView = new TextView(this);
+                    emptyView.setText(R.string.browser_no_recent);
+                    emptyView.setTextSize(12f);
+                    list.addView(emptyView);
+                }
+                int limit = Math.min(recent.size(), 8);
+                for (int i = 0; i < limit; i++) {
+                    final BrowserStore.Entry entry = recent.get(i);
+                    TextView row = new TextView(this);
+                    row.setText(entry.label());
+                    row.setTextSize(13f);
+                    row.setPadding(0, 12, 0, 12);
+                    row.setSingleLine(true);
+                    row.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                    row.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            loadInBrowser(entry.url);
+                        }
+                    });
+                    list.addView(row);
+                }
+            }
+
+            TextView protectLine = findViewById(R.id.browser_protect_line);
+            if (protectLine != null) {
+                int[] counts = Blocking.today(this);
+                protectLine.setText(getString(R.string.browser_blocked, counts[0], counts[1], counts[2]));
+            }
+        } catch (Throwable tr) {
+            Diag.log(this, "browser home failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void loadInBrowser(String url) {
+        if (browserWeb == null || url == null || url.isEmpty()) return;
+        showBrowserHome(false);
+        browserWeb.loadUrl(url);
+        if (browserAddress != null) browserAddress.setText(url);
+        updateBrowserBar();
+    }
+
+    private void updateBrowserBar() {
+        View back = findViewById(R.id.browser_back);
+        if (back != null) back.setEnabled(browserWeb != null && browserWeb.canGoBack());
+        View forward = findViewById(R.id.browser_forward);
+        if (forward != null) forward.setEnabled(browserWeb != null && browserWeb.canGoForward());
+    }
+
+    private void openTypedAddress() {
+        try {
+            String typed = browserAddress == null || browserAddress.getText() == null
+                    ? "" : browserAddress.getText().toString().trim();
+            if (typed.isEmpty()) return;
+            loadInBrowser(addressOf(typed));
+        } catch (Throwable tr) {
+            Diag.log(this, "browser address failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    /** A typed address, a bare domain, or a search. */
+    static String addressOf(String typed) {
+        if (typed == null) return "";
+        String value = typed.trim();
+        if (value.isEmpty()) return value;
+        if (value.startsWith("http://") || value.startsWith("https://")) return value;
+        if (value.contains(" ") || !value.contains(".")) {
+            return "https://www.google.com/search?q=" + android.net.Uri.encode(value);
+        }
+        return "https://" + value;
+    }
+
+    /** Media requests the page makes: what the download sheet can be offered for. */
+    private void collectMedia(String url) {
+        String lower = url.toLowerCase(java.util.Locale.US);
+        boolean media = lower.contains(".m3u8") || lower.contains(".mpd")
+                || lower.endsWith(".mp4") || lower.contains(".mp4?")
+                || lower.endsWith(".webm") || lower.endsWith(".mkv")
+                || lower.endsWith(".mp3") || lower.endsWith(".m4a")
+                || lower.endsWith(".flac") || lower.endsWith(".opus") || lower.endsWith(".ogg");
+        if (!media) return;
+        synchronized (browserFound) {
+            if (browserFound.size() >= 60 || browserFound.contains(url)) return;
+            browserFound.add(url);
+        }
+    }
+
+    private void showFoundMedia() {
+        final java.util.List<String> found;
+        synchronized (browserFound) {
+            found = new java.util.ArrayList<>(browserFound);
+        }
+        if (found.isEmpty()) {
+            Toast.makeText(this, R.string.browser_no_media, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String[] labels = new String[found.size()];
+        for (int i = 0; i < found.size(); i++) {
+            String url = found.get(i);
+            String host = Cookies.hostOf(url);
+            String path = url.contains("?") ? url.substring(0, url.indexOf('?')) : url;
+            int slash = path.lastIndexOf('/');
+            String file = slash >= 0 ? path.substring(slash + 1) : path;
+            labels[i] = (host == null ? "" : host) + " · " + file;
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.browser_media_found, found.size()))
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        sendLinkToDownload(found.get(which));
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showBrowserMenu() {
+        final boolean privateOn = browserPrivate;
+        final String[] items = new String[]{
+                getString(R.string.browser_menu_bookmark),
+                getString(R.string.browser_menu_bookmarks),
+                getString(R.string.browser_menu_history),
+                getString(R.string.browser_menu_signins),
+                privateOn ? getString(R.string.browser_private_off) : getString(R.string.browser_private_on),
+                getString(R.string.browser_menu_protection)
+        };
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.browser_menu)
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        if (which == 0) toggleBookmarkHere();
+                        else if (which == 1) showBookmarks();
+                        else if (which == 2) showHistory();
+                        else if (which == 3) showSignIns();
+                        else if (which == 4) togglePrivateMode();
+                        else showProtection();
+                    }
+                })
+                .show();
+    }
+
+    private String currentPageUrl() {
+        if (browserWeb == null) return "";
+        String url = browserWeb.getUrl();
+        return url == null ? "" : url;
+    }
+
+    private void toggleBookmarkHere() {
+        String url = currentPageUrl();
+        if (url.isEmpty()) {
+            Toast.makeText(this, R.string.browser_need_page, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean had = BrowserStore.isBookmarked(this, url);
+        BrowserStore.toggleBookmark(this, browserWeb.getTitle(), url);
+        Toast.makeText(this, had ? R.string.browser_bookmark_removed : R.string.browser_bookmark_added,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void addCurrentAsShortcut() {
+        String url = currentPageUrl();
+        if (url.isEmpty()) {
+            Toast.makeText(this, R.string.browser_need_page, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        BrowserStore.addShortcut(this, browserWeb.getTitle(), url);
+        Toast.makeText(this, R.string.browser_shortcut_added, Toast.LENGTH_SHORT).show();
+        renderBrowserHome();
+    }
+
+    private void showBookmarks() {
+        final java.util.List<BrowserStore.Entry> entries = BrowserStore.bookmarks(this);
+        if (entries.isEmpty()) {
+            Toast.makeText(this, R.string.browser_no_bookmarks, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[entries.size()];
+        for (int i = 0; i < entries.size(); i++) labels[i] = entries.get(i).label();
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.browser_menu_bookmarks)
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        loadInBrowser(entries.get(which).url);
+                    }
+                })
+                .setNeutralButton(R.string.browser_clear, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        BrowserStore.clearHistory(MainActivity.this);
+                    }
+                })
+                .show();
+    }
+
+    private void showHistory() {
+        final java.util.List<BrowserStore.Entry> entries = BrowserStore.history(this);
+        if (entries.isEmpty()) {
+            Toast.makeText(this, R.string.browser_no_recent, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[Math.min(entries.size(), 50)];
+        for (int i = 0; i < labels.length; i++) labels[i] = entries.get(i).label();
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.browser_menu_history)
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        loadInBrowser(entries.get(which).url);
+                    }
+                })
+                .setNeutralButton(R.string.browser_clear, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        BrowserStore.clearHistory(MainActivity.this);
+                        renderBrowserHome();
+                    }
+                })
+                .show();
+    }
+
+    private void showSignIns() {
+        final java.util.List<String> sites = Cookies.domains(this);
+        if (sites.isEmpty()) {
+            Toast.makeText(this, R.string.browser_no_signins, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = sites.toArray(new String[0]);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.browser_menu_signins)
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String site = sites.get(which);
+                        Cookies.removeSite(MainActivity.this, site);
+                        try {
+                            android.webkit.CookieManager.getInstance().flush();
+                        } catch (Throwable ignored) {
+                        }
+                        refreshCookies();
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.browser_signed_out, site), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNeutralButton(R.string.cookies_clear, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        Cookies.clear(MainActivity.this);
+                        refreshCookies();
+                    }
+                })
+                .show();
+    }
+
+    private void togglePrivateMode() {
+        browserPrivate = !browserPrivate;
+        Toast.makeText(this, browserPrivate ? R.string.browser_private_on : R.string.browser_private_off,
+                Toast.LENGTH_LONG).show();
+        Diag.log(this, "browser private: " + browserPrivate);
+    }
+
+    private void showProtection() {
+        String url = currentPageUrl();
+        final String site = Cookies.siteOf(url);
+        boolean off = site != null && Blocking.isOffFor(this, url);
+        int[] counts = Blocking.today(this);
+        String message = getString(R.string.browser_blocked, counts[0], counts[1], counts[2]);
+        androidx.appcompat.app.AlertDialog.Builder builder =
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle(R.string.browser_menu_protection)
+                        .setMessage(message)
+                        .setPositiveButton(R.string.browser_protection_toggle,
+                                new android.content.DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(android.content.DialogInterface dialog, int which) {
+                                        if (site == null) return;
+                                        Blocking.setOffFor(MainActivity.this, currentPageUrl(),
+                                                !Blocking.isOffFor(MainActivity.this, currentPageUrl()));
+                                        if (browserWeb != null) browserWeb.reload();
+                                        renderBrowserHome();
+                                    }
+                                })
+                        .setNegativeButton(R.string.action_cancel, null);
+        if (off) builder.setMessage(message + "\n" + getString(R.string.browser_protect_off));
+        builder.show();
+    }
+
+    /** Saves this site's cookies (unless private) and opens the download sheet for a link. */
+    private void sendLinkToDownload(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            Toast.makeText(this, R.string.browser_need_page, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!browserPrivate) {
+            try {
+                android.webkit.CookieManager manager = android.webkit.CookieManager.getInstance();
+                String pageCookies = manager.getCookie(url);
+                String origin = Cookies.originOf(url);
+                String rootCookies = origin == null || origin.equals(url)
+                        ? null : manager.getCookie(origin);
+                if (Cookies.mergeFromHeader(this, url, pageCookies, rootCookies)) {
+                    manager.flush();
+                    Cookies.saveUserAgent(this, url, browserWeb == null
+                            ? "" : browserWeb.getSettings().getUserAgentString());
+                    refreshCookies();
+                }
+            } catch (Throwable tr) {
+                Diag.log(this, "browser cookies failed: " + tr.getClass().getSimpleName());
+            }
+        }
+        FormatSheetActivity.open(this, url);
+    }
+
+    private void downloadCurrentPage() {
+        sendLinkToDownload(currentPageUrl());
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (currentTab == TAB_BROWSER && browserWeb != null && browserWeb.canGoBack()
+                && browserFrame != null && browserFrame.getVisibility() == View.VISIBLE) {
+            browserWeb.goBack();
+            return;
+        }
+        if (currentTab == TAB_BROWSER && browserHome != null
+                && browserHome.getVisibility() != View.VISIBLE) {
+            showBrowserHome(true);
+            return;
+        }
+        super.onBackPressed();
     }
 
     private void checkClipboard() {

@@ -256,6 +256,40 @@ public final class Cookies {
         return count;
     }
 
+    /** Drops every cookie line of one site, and its stored user agent. */
+    public static int removeSite(Context context, String site) {
+        if (site == null || site.isEmpty()) return 0;
+        List<String> kept = new ArrayList<>();
+        int removed = 0;
+        for (String line : readLines(context)) {
+            String data = dataLine(line);
+            if (data == null) continue;
+            String[] parts = data.split("\t");
+            if (parts.length < 7) continue;
+            String lineDomain = parts[0].startsWith(".") ? parts[0].substring(1) : parts[0];
+            if (sameSite(lineDomain, site)) {
+                removed++;
+            } else {
+                kept.add(line);
+            }
+        }
+        if (removed == 0) return 0;
+        StringBuilder out = new StringBuilder(HEADER).append('\n');
+        for (String line : kept) out.append(line).append('\n');
+        try {
+            FileOutputStream stream = new FileOutputStream(file(context), false);
+            try {
+                stream.write(out.toString().getBytes("UTF-8"));
+                stream.flush();
+            } finally {
+                stream.close();
+            }
+            prefs(context).edit().remove(UA_PREFIX + site).apply();
+        } catch (Throwable ignored) {
+        }
+        return removed;
+    }
+
     public static void clear(Context context) {
         //noinspection ResultOfMethodCallIgnored
         file(context).delete();
