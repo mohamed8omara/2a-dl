@@ -1,6 +1,7 @@
 package com.a2.a2dl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -36,5 +37,50 @@ public class FormatSelectorTest {
     @Test
     public void audioFormatUntouched() {
         assertEquals("ba[ext=m4a]/ba/b", FormatSelector.audioFormat("m4a"));
+    }
+
+    @Test
+    public void keepMeansNoExtensionFilter() {
+        assertEquals("ba/b", FormatSelector.audioFormat(FormatSelector.AUDIO_KEEP));
+    }
+
+    @Test
+    public void losslessSourceKeepsItsCodec() {
+        assertEquals("flac", FormatSelector.resolveAudioFormat(FormatSelector.AUDIO_KEEP, "flac"));
+        assertEquals("wav", FormatSelector.resolveAudioFormat(FormatSelector.AUDIO_KEEP, "pcm_s16le"));
+    }
+
+    @Test
+    public void lossySourceStillGoesToM4a() {
+        assertEquals("m4a", FormatSelector.resolveAudioFormat(FormatSelector.AUDIO_KEEP, "aac"));
+        assertEquals("m4a", FormatSelector.resolveAudioFormat(FormatSelector.AUDIO_KEEP, "opus"));
+        assertEquals("m4a", FormatSelector.resolveAudioFormat(FormatSelector.AUDIO_KEEP, ""));
+    }
+
+    @Test
+    public void explicitChoiceWins() {
+        assertEquals("mp3", FormatSelector.resolveAudioFormat("mp3", "flac"));
+        assertEquals("flac", FormatSelector.resolveAudioFormat("flac", "aac"));
+    }
+
+    @Test
+    public void flacNeverGetsAnAudioQualityFlag() {
+        List<String> args = FormatSelector.extraArgs(FormatSelector.KIND_AUDIO, "flac", "320");
+        assertTrue(args.contains("--extract-audio"));
+        assertTrue(args.contains("--audio-format"));
+        assertEquals("flac", args.get(args.indexOf("--audio-format") + 1));
+        assertFalse("lossless target must not take --audio-quality", args.contains("--audio-quality"));
+    }
+
+    @Test
+    public void mp3KeepsItsQualityFlag() {
+        List<String> args = FormatSelector.extraArgs(FormatSelector.KIND_AUDIO, "mp3", "320");
+        assertTrue(args.contains("--audio-quality"));
+        assertEquals("320K", args.get(args.indexOf("--audio-quality") + 1));
+    }
+
+    @Test
+    public void keepLabelIsArabic() {
+        assertEquals("زي الأصلي", FormatSelector.label(FormatSelector.KIND_AUDIO, "keep", "best", "auto"));
     }
 }

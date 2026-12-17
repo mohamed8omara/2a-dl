@@ -146,6 +146,24 @@ public final class Engine {
         return "";
     }
 
+    /** The audio codec of the best audio stream, so a lossless source is not re-encoded. */
+    public static String bestAudioCodec(Context context, String url) throws Exception {
+        YoutubeDLRequest request = new YoutubeDLRequest(url);
+        request.addOption("--no-playlist");
+        request.addOption("--no-warnings");
+        request.addOption("-f", "ba/b");
+        request.addOption("--print", "%(acodec)s");
+        addCookieOptions(context, request, url);
+        YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
+        String out = response.getOut();
+        if (out == null) return "";
+        for (String line : out.split("\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty() && !trimmed.startsWith("[") && !"none".equals(trimmed)) return trimmed;
+        }
+        return "";
+    }
+
     /** The direct media link for one format selection, without downloading anything. */
     public static String directUrl(Context context, String url, String formatSelector)
             throws Exception {

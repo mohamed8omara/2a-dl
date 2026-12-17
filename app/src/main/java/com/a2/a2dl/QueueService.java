@@ -182,6 +182,21 @@ public class QueueService extends Service {
                 Diag.log(this, "queue: title failed: " + tr.getClass().getSimpleName());
             }
         }
+        if (FormatSelector.KIND_AUDIO.equals(item.kind)
+                && FormatSelector.AUDIO_KEEP.equals(item.container)) {
+            try {
+                String codec = Engine.bestAudioCodec(this, item.url);
+                String resolved = FormatSelector.resolveAudioFormat(FormatSelector.AUDIO_KEEP, codec);
+                item.container = resolved;
+                String label = FormatSelector.label(item.kind, resolved, item.quality, item.codec);
+                db.setFormat(item.id, resolved, label);
+                Diag.log(this, "queue: audio format for #" + item.id + " = " + resolved
+                        + " (source " + codec + ")");
+            } catch (Throwable tr) {
+                item.container = "m4a";
+                Diag.log(this, "queue: audio format lookup failed: " + tr.getClass().getSimpleName());
+            }
+        }
         if (item.mediaUrl == null || item.mediaUrl.isEmpty()) {
             try {
                 String direct = Engine.directUrl(this, item.url, item.formatArgs());

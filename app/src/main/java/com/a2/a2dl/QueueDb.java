@@ -136,6 +136,13 @@ public class QueueDb extends SQLiteOpenHelper {
         getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
     }
 
+    public void setFormat(long id, String container, String label) {
+        ContentValues v = new ContentValues();
+        v.put("container", container);
+        if (label != null && !label.isEmpty()) v.put("label", label);
+        getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
+    }
+
     public void setMediaUrl(long id, String mediaUrl) {
         if (mediaUrl == null || mediaUrl.isEmpty()) return;
         ContentValues v = new ContentValues();

@@ -44,6 +44,7 @@
     <string name="option_vp9">VP9</string>
     <string name="option_av1">AV1</string>
     <string name="option_audio_best">أفضل</string>
+    <string name="option_audio_keep">زي الأصلي (من غير إعادة ترميز)</string>
 
     <string name="engine_label">محرك التنزيل</string>
     <string name="engine_bundled">المحرك المدمج</string>

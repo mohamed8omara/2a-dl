@@ -24,7 +24,9 @@ public final class FormatSelector {
             {"best", "2160", "1440", "1080", "720", "480", "360", "240", "144"};
     public static final String[] VIDEO_CONTAINERS = {"auto", "mp4", "mkv", "webm"};
     public static final String[] VIDEO_CODECS = {"auto", "h264", "vp9", "av1"};
-    public static final String[] AUDIO_FORMATS = {"m4a", "mp3", "opus", "flac"};
+    /** "keep" means: no re-encode. A lossless source (FLAC/ALAC/WAV) stays as it is. */
+    public static final String AUDIO_KEEP = "keep";
+    public static final String[] AUDIO_FORMATS = {AUDIO_KEEP, "m4a", "mp3", "opus", "flac"};
     public static final String[] AUDIO_QUALITIES = {"best", "320", "192", "128"};
 
     private FormatSelector() {
@@ -76,8 +78,34 @@ public final class FormatSelector {
 
     /** yt-dlp {@code -f} value for an audio-only download. */
     public static String audioFormat(String container) {
-        if (container == null || container.isEmpty()) container = "m4a";
+        if (container == null || container.isEmpty() || AUDIO_KEEP.equals(container)) return "ba/b";
         return "ba[ext=" + container + "]/ba/b";
+    }
+
+    /** True for the audio codecs that carry no quality loss, so they are never re-encoded. */
+    public static boolean isLossless(String codec) {
+        if (codec == null) return false;
+        String value = codec.toLowerCase(java.util.Locale.US);
+        return value.startsWith("flac") || value.startsWith("alac")
+                || value.startsWith("pcm") || value.startsWith("wav")
+                || value.startsWith("aiff");
+    }
+
+    /**
+     * The audio format to hand yt-dlp. A lossless source keeps its own codec; everything else
+     * goes to m4a as before. "keep" never triggers a re-encode of a FLAC file.
+     */
+    public static String resolveAudioFormat(String container, String sourceCodec) {
+        if (container == null || container.isEmpty() || AUDIO_KEEP.equals(container)) {
+            if (isLossless(sourceCodec)) {
+                String value = sourceCodec.toLowerCase(java.util.Locale.US);
+                if (value.startsWith("flac")) return "flac";
+                if (value.startsWith("alac")) return "m4a";
+                return "wav";
+            }
+            return "m4a";
+        }
+        return container;
     }
 
     public static String mergeContainer(String container) {
@@ -89,10 +117,12 @@ public final class FormatSelector {
     public static List<String> extraArgs(String kind, String container, String quality) {
         List<String> args = new ArrayList<>();
         if (KIND_AUDIO.equals(kind)) {
+            String format = resolveAudioFormat(container, null);
             args.add("--extract-audio");
             args.add("--audio-format");
-            args.add(container == null || container.isEmpty() ? "m4a" : container);
-            if (quality != null && !quality.isEmpty() && !"best".equals(quality)) {
+            args.add(format);
+            boolean lossless = isLossless(format);
+            if (!lossless && quality != null && !quality.isEmpty() && !"best".equals(quality)) {
                 args.add("--audio-quality");
                 args.add(quality + "K");
             }
@@ -105,7 +135,10 @@ public final class FormatSelector {
 
     public static String label(String kind, String container, String quality, String codec) {
         if (KIND_AUDIO.equals(kind)) {
-            StringBuilder sb = new StringBuilder(container == null ? "m4a" : container);
+            if (container == null || container.isEmpty() || AUDIO_KEEP.equals(container)) {
+                return "زي الأصلي";
+            }
+            StringBuilder sb = new StringBuilder(container);
             if (quality != null && !"best".equals(quality)) sb.append(" · ").append(quality).append("k");
             return sb.toString();
         }

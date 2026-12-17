@@ -242,7 +242,9 @@ public class FormatSheetActivity extends AppCompatActivity {
         if (audio) {
             labelContainer.setText(R.string.label_format);
             for (String c : FormatSelector.AUDIO_FORMATS) {
-                addChip(chipsContainer, c, c, "m4a".equals(c));
+                String label = FormatSelector.AUDIO_KEEP.equals(c)
+                        ? getString(R.string.option_audio_keep) : c;
+                addChip(chipsContainer, label, c, FormatSelector.AUDIO_KEEP.equals(c));
             }
         } else {
             labelContainer.setText(R.string.label_container);
@@ -526,7 +528,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         item.kind = kind;
         item.quality = selected(chipsQuality, "best");
         item.container = selected(chipsContainer,
-                FormatSelector.KIND_AUDIO.equals(kind) ? "m4a" : "auto");
+                FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_KEEP : "auto");
         item.codec = FormatSelector.KIND_AUDIO.equals(kind) ? "auto" : selected(chipsCodec, "auto");
         item.label = FormatSelector.label(kind, item.container, item.quality, item.codec);
         // The queue fills in the real title when the sheet could not read it in time.
