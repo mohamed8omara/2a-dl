@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">2A DL</string>
+    <string name="tagline">شارك أي لينك، وهينزل على طول</string>
+
+    <string name="paste_and_download">لصق لينك وتنزيل</string>
+    <string name="engine_label">محرك التنزيل</string>
+    <string name="engine_bundled">المحرك المدمج</string>
+    <string name="update_engine">تحديث المحرك</string>
+    <string name="updating_engine">جاري تحديث المحرك…</string>
+    <string name="engine_updated">المحرك اتحدث</string>
+    <string name="engine_up_to_date">المحرك محدّث بالفعل</string>
+    <string name="engine_update_failed">فشل تحديث المحرك: %1$s</string>
+    <string name="engine_starting">جاري تجهيز المحرك…</string>
+
+    <string name="recent_downloads">آخر التنزيلات</string>
+    <string name="no_downloads">مفيش تنزيلات لسه</string>
+
+    <string name="download">تنزيل</string>
+    <string name="cancel">إلغاء</string>
+    <string name="clipboard_empty">مفيش لينك في الحافظة</string>
+    <string name="invalid_link">اللينك مش صالح</string>
+    <string name="preparing">جاري التحضير…</string>
+    <string name="fetching_title">جاري قراءة بيانات الفيديو…</string>
+
+    <string name="quality_best">أفضل جودة (تلقائي)</string>
+    <string name="quality_1080">1080p</string>
+    <string name="quality_720">720p</string>
+    <string name="quality_480">480p</string>
+    <string name="quality_audio_m4a">صوت فقط (m4a)</string>
+    <string name="quality_audio_mp3">صوت فقط (mp3)</string>
+
+    <string name="channel_downloads">التنزيلات</string>
+    <string name="notif_downloading">جاري التنزيل</string>
+    <string name="notif_done">تم التنزيل</string>
+    <string name="notif_failed">فشل التنزيل</string>
+    <string name="notif_canceled">تم الإلغاء</string>
+    <string name="notif_open">فتح</string>
+
+    <string name="saved_to_downloads">اتحفظ في Downloads/2A DL</string>
+    <string name="status_done">تم</string>
+    <string name="status_failed">فشل</string>
+    <string name="status_canceled">ملغي</string>
+
+    <string name="license_note">2A DL مفتوح المصدر تحت رخصة GPL-3.0</string>
+</resources>
