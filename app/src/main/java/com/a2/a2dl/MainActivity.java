@@ -291,6 +291,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         refreshCookies();
         setupConnections();
         setupLimits();
+        // Re-arm the alarm for anything scheduled while the app was closed or the phone restarted.
+        Scheduler.ensure(this);
         resumeInterrupted();
 
         Diag.log(this, "app start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.APPLICATION_ID + ")");

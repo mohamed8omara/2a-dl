@@ -28,6 +28,8 @@ public class BootReceiver extends BroadcastReceiver {
                     + db.countByStatus(QueueItem.STATUS_QUEUED)
                     + db.countByStatus(QueueItem.STATUS_ACTIVE);
             db.markStaleInterrupted();
+            // Alarms do not survive a reboot; a scheduled download needs its wake-up back.
+            Scheduler.ensure(context);
             Diag.log(context, "boot: " + waiting + " waiting downloads");
             if (waiting <= 0) return;
 
