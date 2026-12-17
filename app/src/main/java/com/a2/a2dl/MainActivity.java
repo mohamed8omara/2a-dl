@@ -21,6 +21,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.tabs.TabLayout;
 
 import java.util.List;
@@ -104,6 +106,11 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             public void onCancel(QueueItem item) {
                 sendAction(QueueService.ACTION_CANCEL, item.id);
             }
+
+            @Override
+            public void onOpenDetail(QueueItem item) {
+                ItemDetailActivity.open(MainActivity.this, item.id);
+            }
         });
 
         historyAdapter = new HistoryAdapter(new HistoryAdapter.Actions() {
@@ -115,6 +122,11 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             @Override
             public void onRetry(QueueItem item) {
                 sendAction(QueueService.ACTION_RETRY, item.id);
+            }
+
+            @Override
+            public void onOpenDetail(QueueItem item) {
+                ItemDetailActivity.open(MainActivity.this, item.id);
             }
         });
 
@@ -243,6 +255,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         });
 
         refreshCookies();
+        setupConnections();
+        resumeInterrupted();
 
         Diag.log(this, "app start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.APPLICATION_ID + ")");
 
@@ -288,6 +302,42 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 });
             }
         }, "a2dl-cookies").start();
+    }
+
+    private void setupConnections() {
+        ChipGroup group = findViewById(R.id.chips_connections);
+        if (group == null) return;
+        group.removeAllViews();
+        int current = Connections.get(this);
+        for (final int choice : Connections.CHOICES) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setText(choice == 1 ? "1 (بدون تعدد)" : String.valueOf(choice));
+            chip.setTag(choice);
+            chip.setCheckable(true);
+            chip.setChecked(choice == current);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Connections.set(MainActivity.this, choice);
+                    Diag.log(MainActivity.this, "connections=" + choice);
+                }
+            });
+            group.addView(chip);
+        }
+    }
+
+    /** Items that were interrupted resume by themselves when the app comes back. */
+    private void resumeInterrupted() {
+        try {
+            int interrupted = db.countByStatus(QueueItem.STATUS_INTERRUPTED);
+            if (interrupted <= 0) return;
+            int requeued = db.requeueInterrupted();
+            Diag.log(this, "auto resume: " + requeued + " interrupted downloads");
+            QueueService.start(this);
+        } catch (Throwable tr) {
+            Diag.log(this, "auto resume failed: " + tr.getClass().getSimpleName());
+        }
     }
 
     private void refreshCookies() {

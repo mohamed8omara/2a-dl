@@ -23,6 +23,8 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
         void onResume(QueueItem item);
 
         void onCancel(QueueItem item);
+
+        void onOpenDetail(QueueItem item);
     }
 
     private final List<QueueItem> items = new ArrayList<>();
@@ -108,12 +110,21 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
             detail.setVisibility(detailLine(item).isEmpty() ? View.GONE : View.VISIBLE);
             location.setText(itemView.getContext().getString(R.string.settings_folder_value));
 
-            boolean paused = QueueItem.STATUS_PAUSED.equals(item.status);
+            itemView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    actions.onOpenDetail(item);
+                }
+            });
+
+            boolean paused = QueueItem.STATUS_PAUSED.equals(item.status)
+                    || QueueItem.STATUS_INTERRUPTED.equals(item.status);
             primary.setText(paused ? R.string.action_resume : R.string.action_pause);
             primary.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (QueueItem.STATUS_PAUSED.equals(item.status)) actions.onResume(item);
+                    if (QueueItem.STATUS_PAUSED.equals(item.status)
+                            || QueueItem.STATUS_INTERRUPTED.equals(item.status)) actions.onResume(item);
                     else actions.onPause(item);
                 }
             });
@@ -154,7 +165,8 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                 if (sb.length() == 0) sb.append(itemView.getContext().getString(R.string.preparing));
             } else if (QueueItem.STATUS_QUEUED.equals(item.status)) {
                 sb.append(itemView.getContext().getString(R.string.status_queued));
-            } else if (QueueItem.STATUS_PAUSED.equals(item.status) && item.progress >= 0) {
+            } else if ((QueueItem.STATUS_PAUSED.equals(item.status)
+                    || QueueItem.STATUS_INTERRUPTED.equals(item.status)) && item.progress >= 0) {
                 sb.append(item.progress).append("%");
             }
             return sb.toString();
@@ -163,6 +175,7 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
         private int statusLabel(String status) {
             if (QueueItem.STATUS_ACTIVE.equals(status)) return R.string.status_active;
             if (QueueItem.STATUS_PAUSED.equals(status)) return R.string.status_paused;
+            if (QueueItem.STATUS_INTERRUPTED.equals(status)) return R.string.status_interrupted;
             if (QueueItem.STATUS_DONE.equals(status)) return R.string.status_done;
             if (QueueItem.STATUS_ERROR.equals(status)) return R.string.status_error;
             if (QueueItem.STATUS_CANCELED.equals(status)) return R.string.status_canceled;

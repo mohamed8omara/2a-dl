@@ -99,7 +99,7 @@ public class QueueService extends Service {
             return START_STICKY;
         }
 
-        db.requeueStaleActive();
+        db.markStaleInterrupted();
         int waiting = db.countByStatus(QueueItem.STATUS_QUEUED);
         startForeground(NOTIF_ID, buildNotification(getString(R.string.preparing), -1, waiting));
         runLoop();
@@ -111,6 +111,9 @@ public class QueueService extends Service {
         db.setStatus(id, status);
         if (id == currentId && currentProcess != null) {
             Engine.cancel(currentProcess);
+        }
+        if (QueueItem.STATUS_CANCELED.equals(status)) {
+            deleteRecursive(new File(new File(getCacheDir(), "dl"), String.valueOf(id)));
         }
         QueueBus.notifyChanged();
         updateNotification();
@@ -150,9 +153,10 @@ public class QueueService extends Service {
         updateNotification();
         QueueBus.notifyChanged();
 
-        final File tmp = new File(getCacheDir(), "q" + item.id);
-        deleteRecursive(tmp);
-        if (!tmp.mkdirs()) {
+        // One stable folder per item: yt-dlp's .part files live here and are what a
+        // resume continues from, so it is only deleted after the file is published.
+        final File tmp = new File(new File(getCacheDir(), "dl"), String.valueOf(item.id));
+        if (!tmp.exists() && !tmp.mkdirs()) {
             db.setError(item.id, "cannot create temp folder");
             QueueBus.notifyChanged();
             return;
@@ -204,6 +208,7 @@ public class QueueService extends Service {
             history.status = "done";
             history.ts = System.currentTimeMillis();
             Store.add(this, history);
+            deleteRecursive(tmp);
         } catch (Throwable tr) {
             QueueItem after = db.get(item.id);
             String status = after == null ? "" : after.status;
@@ -215,10 +220,16 @@ public class QueueService extends Service {
                 String message = tail(tr.getMessage());
                 Diag.log(this, "queue: error #" + item.id + " " + tr.getClass().getSimpleName()
                         + ": " + message);
-                db.setError(item.id, ErrorTranslator.format(message));
+                if (hasPartialFile(tmp)) {
+                    // Keep what arrived: the next attempt continues from here.
+                    db.setStatus(item.id, QueueItem.STATUS_INTERRUPTED);
+                    db.setErrorText(item.id, ErrorTranslator.format(message));
+                    Diag.log(this, "queue: kept partial file for #" + item.id);
+                } else {
+                    db.setError(item.id, ErrorTranslator.format(message));
+                }
             }
         } finally {
-            deleteRecursive(tmp);
             currentProcess = null;
             QueueBus.notifyChanged();
         }
@@ -229,6 +240,15 @@ public class QueueService extends Service {
         String trimmed = message.trim();
         if (trimmed.length() > 400) trimmed = trimmed.substring(trimmed.length() - 400);
         return trimmed;
+    }
+
+    private boolean hasPartialFile(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return false;
+        for (File file : files) {
+            if (file.isFile() && file.length() > 0) return true;
+        }
+        return false;
     }
 
     private File pickOutput(File dir) {

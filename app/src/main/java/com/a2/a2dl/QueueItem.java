@@ -11,6 +11,7 @@ public class QueueItem {
     public static final String STATUS_QUEUED = "queued";
     public static final String STATUS_ACTIVE = "active";
     public static final String STATUS_PAUSED = "paused";
+    public static final String STATUS_INTERRUPTED = "interrupted";
     public static final String STATUS_DONE = "done";
     public static final String STATUS_ERROR = "error";
     public static final String STATUS_CANCELED = "canceled";

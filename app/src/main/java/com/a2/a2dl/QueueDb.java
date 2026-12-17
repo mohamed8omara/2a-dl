@@ -111,6 +111,13 @@ public class QueueDb extends SQLiteOpenHelper {
         getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
     }
 
+    /** Keeps the current status (used when an interrupted item also has a message). */
+    public void setErrorText(long id, String error) {
+        ContentValues v = new ContentValues();
+        v.put("error", error == null ? "" : error);
+        getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
+    }
+
     public void setError(long id, String error) {
         ContentValues v = new ContentValues();
         v.put("status", QueueItem.STATUS_ERROR);
@@ -160,8 +167,9 @@ public class QueueDb extends SQLiteOpenHelper {
 
     public List<QueueItem> pending() {
         Cursor c = getReadableDatabase().query(TABLE, null,
-                "status IN (?,?,?)",
-                new String[]{QueueItem.STATUS_ACTIVE, QueueItem.STATUS_QUEUED, QueueItem.STATUS_PAUSED},
+                "status IN (?,?,?,?)",
+                new String[]{QueueItem.STATUS_ACTIVE, QueueItem.STATUS_QUEUED,
+                        QueueItem.STATUS_PAUSED, QueueItem.STATUS_INTERRUPTED},
                 null, null, "id ASC");
         return readAll(c);
     }
@@ -183,11 +191,19 @@ public class QueueDb extends SQLiteOpenHelper {
         getWritableDatabase().delete(TABLE, "id=?", new String[]{String.valueOf(id)});
     }
 
-    /** Anything left "active" from a previous run goes back to the queue. */
-    public void requeueStaleActive() {
+    /** Anything left "active" from a previous run was interrupted; it can resume. */
+    public void markStaleInterrupted() {
+        ContentValues v = new ContentValues();
+        v.put("status", QueueItem.STATUS_INTERRUPTED);
+        getWritableDatabase().update(TABLE, v, "status=?", new String[]{QueueItem.STATUS_ACTIVE});
+    }
+
+    /** Interrupted items go back to the queue, keeping their partial files. */
+    public int requeueInterrupted() {
         ContentValues v = new ContentValues();
         v.put("status", QueueItem.STATUS_QUEUED);
-        getWritableDatabase().update(TABLE, v, "status=?", new String[]{QueueItem.STATUS_ACTIVE});
+        return getWritableDatabase().update(TABLE, v, "status=?",
+                new String[]{QueueItem.STATUS_INTERRUPTED});
     }
 
     private List<QueueItem> readAll(Cursor c) {

@@ -89,4 +89,12 @@
     <string name="cookies_login">تسجيل دخول لموقع</string>
     <string name="cookies_sites">المواقع المحفوظة: %1$s</string>
     <string name="cookies_sites_none">مفيش مواقع محفوظة</string>
+    <string name="status_interrupted">متوقف — هيستكمل</string>
+    <string name="detail_back">رجوع</string>
+    <string name="detail_source">المصدر</string>
+    <string name="detail_location">مكان الحفظ</string>
+    <string name="detail_created">أضيف في</string>
+    <string name="settings_connections">عدد الاتصالات</string>
+    <string name="settings_connections_hint">للمواقع اللي بتنزّل على أجزاء (زي يوتيوب). كل ما زاد، زادت السرعة، بس بعض المواقع بتحظر الاتصالات الكتير.</string>
+    <string name="resume_all">استكمال الكل</string>
 </resources>

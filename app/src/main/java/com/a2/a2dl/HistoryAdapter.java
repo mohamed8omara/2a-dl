@@ -21,6 +21,8 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
         void onOpen(QueueItem item);
 
         void onRetry(QueueItem item);
+
+        void onOpenDetail(QueueItem item);
     }
 
     private final List<QueueItem> items = new ArrayList<>();
@@ -98,8 +100,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
             itemView.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (QueueItem.STATUS_DONE.equals(item.status)) actions.onOpen(item);
-                    else if (QueueItem.STATUS_ERROR.equals(item.status)) actions.onRetry(item);
+                    actions.onOpenDetail(item);
                 }
             });
         }

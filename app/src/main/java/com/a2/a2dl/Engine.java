@@ -98,6 +98,13 @@ public final class Engine {
         request.addOption("--dump-single-json");
         request.addOption("--no-playlist");
         request.addOption("--no-warnings");
+        request.addOption("--continue");
+        request.addOption("--retries", "10");
+        request.addOption("--fragment-retries", "10");
+        int connections = Connections.get(context);
+        if (connections > 1) {
+            request.addOption("--concurrent-fragments", String.valueOf(connections));
+        }
         if (Cookies.exists(context)) {
             request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
         }
