@@ -81,4 +81,12 @@
     <string name="cookies_removed">اتمسحت</string>
     <string name="cookies_status_imported">مستورد (%1$s)</string>
     <string name="cookies_status_missing">مش مستورد</string>
+    <string name="login_title">تسجيل دخول لموقع</string>
+    <string name="login_url_hint">اكتب الموقع أو افتحه من تحت</string>
+    <string name="login_go">فتح</string>
+    <string name="login_save">حفظ الكوكيز</string>
+    <string name="login_status_hint">سجّل دخولك عادي، وبعدها اضغط «حفظ الكوكيز».</string>
+    <string name="cookies_login">تسجيل دخول لموقع</string>
+    <string name="cookies_sites">المواقع المحفوظة: %1$s</string>
+    <string name="cookies_sites_none">مفيش مواقع محفوظة</string>
 </resources>

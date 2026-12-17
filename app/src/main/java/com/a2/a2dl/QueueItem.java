@@ -25,6 +25,10 @@ public class QueueItem {
     public String label = "";
     public String status = STATUS_QUEUED;
     public int progress = -1;
+    public String totalText = "";
+    public String speedText = "";
+    public String etaText = "";
+    public String fragText = "";
     public long sizeBytes = 0L;
     public String fileUri = "";
     public String error = "";
@@ -33,6 +37,19 @@ public class QueueItem {
 
     public boolean isFinished() {
         return STATUS_DONE.equals(status) || STATUS_ERROR.equals(status) || STATUS_CANCELED.equals(status);
+    }
+
+    /** Downloaded so far, derived from the total size yt-dlp reported. */
+    public String downloadedText() {
+        if (progress <= 0 || totalText == null || totalText.trim().isEmpty()) return "";
+        try {
+            String[] parts = totalText.trim().split(" ");
+            double size = Double.parseDouble(parts[0]);
+            String unit = parts.length > 1 ? parts[1] : "";
+            return String.format(java.util.Locale.US, "%.1f %s", size * progress / 100.0, unit);
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     public String formatArgs() {

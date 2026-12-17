@@ -44,6 +44,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private TextView clipboardUrl;
     private TextView tvDiag;
     private TextView tvCookies;
+    private TextView tvCookieSites;
     private String pendingClipUrl = "";
 
     private QueueDb db;
@@ -84,6 +85,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         clipboardUrl = findViewById(R.id.clipboard_url);
         tvDiag = findViewById(R.id.tv_diag);
         tvCookies = findViewById(R.id.tv_cookies_status);
+        tvCookieSites = findViewById(R.id.tv_cookies_sites);
 
         list.setLayoutManager(new LinearLayoutManager(this));
 
@@ -218,6 +220,18 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             }
         });
 
+        findViewById(R.id.btn_cookies_login).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(MainActivity.this, LoginWebViewActivity.class));
+                } catch (Throwable tr) {
+                    Toast.makeText(MainActivity.this, "متصفح الدخول مشتغلش على الجهاز ده.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+
         findViewById(R.id.btn_cookies_clear).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -282,9 +296,18 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             if (Cookies.exists(this)) {
                 long size = Cookies.size(this);
                 String human = size >= 1024 ? (size / 1024) + " KB" : size + " B";
-                tvCookies.setText(getString(R.string.cookies_status_imported, human));
+                tvCookies.setText(getString(R.string.cookies_status_imported, human)
+                        + " · " + Cookies.cookieCount(this) + " كوكي");
+                java.util.List<String> domains = Cookies.domains(this);
+                if (tvCookieSites != null) {
+                    tvCookieSites.setText(domains.isEmpty()
+                            ? getString(R.string.cookies_sites_none)
+                            : getString(R.string.cookies_sites,
+                            android.text.TextUtils.join("، ", domains)));
+                }
             } else {
                 tvCookies.setText(R.string.cookies_status_missing);
+                if (tvCookieSites != null) tvCookieSites.setText(R.string.cookies_sites_none);
             }
         } catch (Throwable ignored) {
         }
@@ -326,6 +349,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         }
 
         List<QueueItem> items;
+        if (currentTab == TAB_QUEUE) maybeWarnNotifications();
         if (currentTab == TAB_HISTORY) {
             list.setAdapter(historyAdapter);
             items = db.finished();
@@ -443,6 +467,19 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             sb.append(entries.get(i)).append('\n');
         }
         tvDiag.setText(sb.toString().trim());
+    }
+
+    private boolean notificationHintShown = false;
+
+    private void maybeWarnNotifications() {
+        if (notificationHintShown) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        notificationHintShown = true;
+        Toast.makeText(this, "الإشعارات مقفولة، فالتقدم هيتابع هنا في تاب الطابور.", Toast.LENGTH_LONG).show();
     }
 
     private void pasteAndOpen() {

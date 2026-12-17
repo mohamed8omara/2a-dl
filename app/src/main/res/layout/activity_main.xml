@@ -276,6 +276,14 @@
                                 android:layout_marginTop="4dp" />
 
                             <TextView
+                                android:id="@+id/tv_cookies_sites"
+                                style="@style/Text.Muted"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textSize="12sp" />
+
+                            <TextView
                                 style="@style/Text.Muted"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
@@ -295,6 +303,12 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/cookies_clear" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_cookies_login"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/cookies_login" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_cookies_import"

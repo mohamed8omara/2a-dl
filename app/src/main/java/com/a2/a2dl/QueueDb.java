@@ -13,7 +13,7 @@ import java.util.List;
 public class QueueDb extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "queue.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
     private static final String TABLE = "queue";
 
     public QueueDb(Context context) {
@@ -33,6 +33,10 @@ public class QueueDb extends SQLiteOpenHelper {
                 + "label TEXT,"
                 + "status TEXT,"
                 + "progress INTEGER DEFAULT -1,"
+                + "total_text TEXT,"
+                + "speed_text TEXT,"
+                + "eta_text TEXT,"
+                + "frag_text TEXT,"
                 + "size_bytes INTEGER DEFAULT 0,"
                 + "file_uri TEXT,"
                 + "error TEXT,"
@@ -42,8 +46,12 @@ public class QueueDb extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE);
-        onCreate(db);
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN total_text TEXT");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN speed_text TEXT");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN eta_text TEXT");
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN frag_text TEXT");
+        }
     }
 
     public long insert(QueueItem item) {
@@ -78,6 +86,17 @@ public class QueueDb extends SQLiteOpenHelper {
         ContentValues v = new ContentValues();
         v.put("progress", progress);
         if (sizeBytes > 0) v.put("size_bytes", sizeBytes);
+        getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void setProgressDetail(long id, int progress, String total, String speed,
+                                  String eta, String frag) {
+        ContentValues v = new ContentValues();
+        v.put("progress", progress);
+        v.put("total_text", total);
+        v.put("speed_text", speed);
+        v.put("eta_text", eta);
+        v.put("frag_text", frag);
         getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
     }
 
@@ -193,6 +212,10 @@ public class QueueDb extends SQLiteOpenHelper {
         item.label = safe(c, "label");
         item.status = safe(c, "status");
         item.progress = c.getInt(c.getColumnIndexOrThrow("progress"));
+        item.totalText = safe(c, "total_text");
+        item.speedText = safe(c, "speed_text");
+        item.etaText = safe(c, "eta_text");
+        item.fragText = safe(c, "frag_text");
         item.sizeBytes = c.getLong(c.getColumnIndexOrThrow("size_bytes"));
         item.fileUri = safe(c, "file_uri");
         item.error = safe(c, "error");

@@ -44,6 +44,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".LoginWebViewActivity"
+            android:exported="false"
+            android:label="@string/login_title" />
+
         <service
             android:name=".QueueService"
             android:exported="false"

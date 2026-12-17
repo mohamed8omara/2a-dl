@@ -59,6 +59,8 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
     static class VH extends RecyclerView.ViewHolder {
         private final TextView title;
         private final TextView meta;
+        private final TextView detail;
+        private final TextView location;
         private final LinearProgressIndicator progress;
         private final MaterialButton primary;
         private final MaterialButton secondary;
@@ -67,6 +69,8 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
             super(itemView);
             title = itemView.findViewById(R.id.tv_title);
             meta = itemView.findViewById(R.id.tv_meta);
+            detail = itemView.findViewById(R.id.tv_detail);
+            location = itemView.findViewById(R.id.tv_location);
             progress = itemView.findViewById(R.id.progress);
             primary = itemView.findViewById(R.id.btn_primary);
             secondary = itemView.findViewById(R.id.btn_secondary);
@@ -100,6 +104,10 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                 progress.setVisibility(View.GONE);
             }
 
+            detail.setText(detailLine(item));
+            detail.setVisibility(detailLine(item).isEmpty() ? View.GONE : View.VISIBLE);
+            location.setText(itemView.getContext().getString(R.string.settings_folder_value));
+
             boolean paused = QueueItem.STATUS_PAUSED.equals(item.status);
             primary.setText(paused ? R.string.action_resume : R.string.action_pause);
             primary.setOnClickListener(new View.OnClickListener() {
@@ -117,6 +125,39 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                     actions.onCancel(item);
                 }
             });
+        }
+
+        private String detailLine(QueueItem item) {
+            StringBuilder sb = new StringBuilder();
+            if (QueueItem.STATUS_ACTIVE.equals(item.status)) {
+                if (item.progress >= 0) sb.append(item.progress).append("%");
+                if (!item.downloadedText().isEmpty() || !item.totalText.isEmpty()) {
+                    if (sb.length() > 0) sb.append(" · ");
+                    if (!item.downloadedText().isEmpty()) sb.append(item.downloadedText());
+                    if (!item.totalText.isEmpty()) {
+                        if (!item.downloadedText().isEmpty()) sb.append(" من ");
+                        sb.append(item.totalText);
+                    }
+                }
+                if (!item.speedText.isEmpty()) {
+                    if (sb.length() > 0) sb.append(" · ");
+                    sb.append(item.speedText);
+                }
+                if (!item.etaText.isEmpty()) {
+                    if (sb.length() > 0) sb.append(" · ");
+                    sb.append("باقي ").append(item.etaText);
+                }
+                if (!item.fragText.isEmpty()) {
+                    if (sb.length() > 0) sb.append(" · ");
+                    sb.append("أجزاء ").append(item.fragText);
+                }
+                if (sb.length() == 0) sb.append(itemView.getContext().getString(R.string.preparing));
+            } else if (QueueItem.STATUS_QUEUED.equals(item.status)) {
+                sb.append(itemView.getContext().getString(R.string.status_queued));
+            } else if (QueueItem.STATUS_PAUSED.equals(item.status) && item.progress >= 0) {
+                sb.append(item.progress).append("%");
+            }
+            return sb.toString();
         }
 
         private int statusLabel(String status) {

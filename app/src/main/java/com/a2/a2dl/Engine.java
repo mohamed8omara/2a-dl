@@ -113,7 +113,7 @@ public final class Engine {
         request.addOption("--newline");
         request.addOption("--no-mtime");
         request.addOption("--no-warnings");
-        request.addOption("-o", new File(outDir, "%(title).120B [%(id)s].%(ext)s").getAbsolutePath());
+        request.addOption("-o", new File(outDir, "%(title).100B.%(ext)s").getAbsolutePath());
         if (Cookies.exists(context)) {
             request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
         }

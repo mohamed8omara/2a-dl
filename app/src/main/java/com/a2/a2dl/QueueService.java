@@ -40,6 +40,8 @@ public class QueueService extends Service {
     private volatile String currentProcess = null;
     private volatile String currentTitle = "";
     private volatile int currentPercent = -1;
+    private volatile String currentSpeed = "";
+    private volatile String currentEta = "";
     private long lastNotifyAt = 0L;
     private QueueDb db;
 
@@ -142,6 +144,8 @@ public class QueueService extends Service {
         currentId = item.id;
         currentTitle = item.title == null || item.title.isEmpty() ? item.url : item.title;
         currentPercent = -1;
+        currentSpeed = "";
+        currentEta = "";
         db.setStatus(item.id, QueueItem.STATUS_ACTIVE);
         updateNotification();
         QueueBus.notifyChanged();
@@ -167,11 +171,16 @@ public class QueueService extends Service {
                     new Engine.Progress() {
                         @Override
                         public void onProgress(int percent, long etaSeconds, String line) {
+                            ProgressParser.Snapshot snapshot = ProgressParser.parse(line);
                             if (percent >= 0) currentPercent = percent;
+                            if (snapshot.percent >= 0) currentPercent = snapshot.percent;
+                            if (!snapshot.speed.isEmpty()) currentSpeed = snapshot.speed;
+                            if (!snapshot.eta.isEmpty()) currentEta = snapshot.eta;
                             long now = System.currentTimeMillis();
-                            if (percent < 100 && now - lastNotifyAt < 800) return;
+                            if (percent < 100 && now - lastNotifyAt < 500) return;
                             lastNotifyAt = now;
-                            db.setProgress(item.id, percent, 0);
+                            db.setProgressDetail(item.id, currentPercent, snapshot.total,
+                                    snapshot.speed, snapshot.eta, snapshot.frag);
                             updateNotification();
                             QueueBus.notifyChanged();
                         }
@@ -265,6 +274,8 @@ public class QueueService extends Service {
         StringBuilder text = new StringBuilder();
         if (percent >= 0) text.append(percent).append("%");
         else text.append(getString(R.string.preparing));
+        if (currentSpeed != null && !currentSpeed.isEmpty()) text.append(" · ").append(currentSpeed);
+        if (currentEta != null && !currentEta.isEmpty()) text.append(" · باقي ").append(currentEta);
         if (waiting > 0) {
             if (text.length() > 0) text.append(" · ");
             text.append(waiting).append(" في الطابور");
