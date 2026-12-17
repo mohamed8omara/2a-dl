@@ -41,6 +41,13 @@
     <string name="browser_no_signins">مفيش مواقع محفوظ لها كوكيز</string>
     <string name="browser_signed_out">اتمسحت كوكيز %1$s</string>
     <string name="browser_clear">مسح</string>
+    <string name="private_title">تصفح خاص</string>
+    <string name="private_needs_newer">التصفح الخاص محتاج أندرويد 9 أو أحدث، عشان يبقى معزول فعليًا عن جلسة التطبيق العادية.</string>
+    <string name="private_close">إغلاق</string>
+    <string name="private_download_title">تنزيل من التصفح الخاص</string>
+    <string name="private_download_body">اللي بيتحفظ: الملف نفسه في Downloads/2A DL، باسم الفيديو أو الملف وامتداده الصح، وزي أي تنزيل تاني في التطبيق.\n\nاللي مش بيتحفظ: مفيش كوكيز للموقع، مفيش تسجيل للزيارة في السجل، ومفيش اختصار.\n\nولو التنزيل محتاج تسجيل دخول، مش هيشتغل من هنا — سجّل من المتصفح العادي الأول.</string>
+    <string name="private_download_go">كمّل التنزيل</string>
+    <string name="browser_private_open">تصفح خاص</string>
     <string name="tab_settings">الإعدادات</string>
 
     <string name="paste_link">لصق لينك</string>

@@ -47,7 +47,6 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private android.widget.FrameLayout browserContainer;
     private View browserHome;
     private final java.util.List<String> browserFound = new java.util.ArrayList<>();
-    private boolean browserPrivate = false;
     private WebView browserWeb;
     private EditText browserAddress;
     private boolean browserStarted = false;
@@ -227,7 +226,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             @Override
             public void onClick(View v) {
                 if (pendingClipUrl.isEmpty()) return;
-                Diag.log(MainActivity.this, "clipboard suggestion accepted: " + pendingClipUrl);
+                Diag.log(MainActivity.this, "clipboard suggestion accepted: " + Diag.link(pendingClipUrl));
                 FormatSheetActivity.open(MainActivity.this, pendingClipUrl);
                 hideClipboardCard();
             }
@@ -597,7 +596,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 Toast.makeText(this, R.string.invalid_link, Toast.LENGTH_LONG).show();
                 return;
             }
-            Diag.log(this, "typed link: " + url);
+            Diag.log(this, "typed link: " + Diag.link(url));
             FormatSheetActivity.open(this, url);
         } catch (Throwable tr) {
             Diag.log(this, "typed link failed: " + tr.getClass().getSimpleName());
@@ -670,7 +669,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 public void onPageFinished(WebView view, String url) {
                     super.onPageFinished(view, url);
                     if (browserAddress != null && url != null) browserAddress.setText(url);
-                    if (!browserPrivate && url != null) {
+                    if (url != null) {
                         BrowserStore.visited(MainActivity.this, view.getTitle(), url);
                     }
                     showBrowserHome(false);
@@ -691,7 +690,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 @Override
                 public void onDownloadStart(String url, String userAgent, String contentDisposition,
                                             String mimetype, long contentLength) {
-                    Diag.log(MainActivity.this, "browser download request: " + url);
+                    Diag.log(MainActivity.this, "browser download request: " + Diag.link(url));
                     sendLinkToDownload(url);
                 }
             });
@@ -949,13 +948,12 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     private void showBrowserMenu() {
-        final boolean privateOn = browserPrivate;
         final String[] items = new String[]{
                 getString(R.string.browser_menu_bookmark),
                 getString(R.string.browser_menu_bookmarks),
                 getString(R.string.browser_menu_history),
                 getString(R.string.browser_menu_signins),
-                privateOn ? getString(R.string.browser_private_off) : getString(R.string.browser_private_on),
+                getString(R.string.browser_private_open),
                 getString(R.string.browser_menu_protection)
         };
         new androidx.appcompat.app.AlertDialog.Builder(this)
@@ -967,7 +965,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                         else if (which == 1) showBookmarks();
                         else if (which == 2) showHistory();
                         else if (which == 3) showSignIns();
-                        else if (which == 4) togglePrivateMode();
+                        else if (which == 4) openPrivateBrowser();
                         else showProtection();
                     }
                 })
@@ -1087,11 +1085,21 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 .show();
     }
 
-    private void togglePrivateMode() {
-        browserPrivate = !browserPrivate;
-        Toast.makeText(this, browserPrivate ? R.string.browser_private_on : R.string.browser_private_off,
-                Toast.LENGTH_LONG).show();
-        Diag.log(this, "browser private: " + browserPrivate);
+    /**
+     * Private browsing runs in its own process with its own WebView data directory. That
+     * separation needs API 28; below it the two would share one cookie store, so it is not
+     * offered there at all rather than offered with a promise it cannot keep.
+     */
+    private void openPrivateBrowser() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) {
+            Toast.makeText(this, R.string.private_needs_newer, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            PrivateBrowserActivity.open(this);
+        } catch (Throwable tr) {
+            Diag.log(this, "private browser failed: " + tr.getClass().getSimpleName());
+        }
     }
 
     private void showProtection() {
@@ -1126,22 +1134,20 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             Toast.makeText(this, R.string.browser_need_page, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!browserPrivate) {
-            try {
-                android.webkit.CookieManager manager = android.webkit.CookieManager.getInstance();
-                String pageCookies = manager.getCookie(url);
-                String origin = Cookies.originOf(url);
-                String rootCookies = origin == null || origin.equals(url)
-                        ? null : manager.getCookie(origin);
-                if (Cookies.mergeFromHeader(this, url, pageCookies, rootCookies)) {
-                    manager.flush();
-                    Cookies.saveUserAgent(this, url, browserWeb == null
-                            ? "" : browserWeb.getSettings().getUserAgentString());
-                    refreshCookies();
-                }
-            } catch (Throwable tr) {
-                Diag.log(this, "browser cookies failed: " + tr.getClass().getSimpleName());
+        try {
+            android.webkit.CookieManager manager = android.webkit.CookieManager.getInstance();
+            String pageCookies = manager.getCookie(url);
+            String origin = Cookies.originOf(url);
+            String rootCookies = origin == null || origin.equals(url)
+                    ? null : manager.getCookie(origin);
+            if (Cookies.mergeFromHeader(this, url, pageCookies, rootCookies)) {
+                manager.flush();
+                Cookies.saveUserAgent(this, url, browserWeb == null
+                        ? "" : browserWeb.getSettings().getUserAgentString());
+                refreshCookies();
             }
+        } catch (Throwable tr) {
+            Diag.log(this, "browser cookies failed: " + tr.getClass().getSimpleName());
         }
         FormatSheetActivity.open(this, url);
     }

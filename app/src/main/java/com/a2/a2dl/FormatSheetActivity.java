@@ -538,7 +538,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         item.createdAt = System.currentTimeMillis();
 
         QueueService.enqueue(this, item);
-        Diag.log(this, "queued " + item.url + " as " + item.label);
+        Diag.log(this, "queued " + Diag.link(item.url) + " as " + item.label);
         Toast.makeText(this, R.string.in_queue, Toast.LENGTH_SHORT).show();
         finish();
     }

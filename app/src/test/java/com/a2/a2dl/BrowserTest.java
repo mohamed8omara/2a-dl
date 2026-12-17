@@ -76,6 +76,21 @@ public class BrowserTest {
     }
 
     @Test
+    public void logsNeverCarryTokensOrSignedUrls() {
+        String signed = "https://rr1---sn.googlevideo.com/videoplayback?expire=1797485837&sig=SECRET123&token=abc";
+        String logged = Diag.link(signed);
+        assertEquals("https://rr1---sn.googlevideo.com/videoplayback", logged);
+        assertFalse("no query string in the log", logged.contains("SECRET123"));
+        assertFalse(logged.contains("sig="));
+
+        String error = "ERROR: unable to download https://cdn.example.com/a.flac?t=1797485837&s=d3cb26: 403";
+        String scrubbed = Diag.scrub(error);
+        assertTrue(scrubbed.contains("https://cdn.example.com/a.flac"));
+        assertFalse("signed query removed from shared text", scrubbed.contains("d3cb26"));
+        assertFalse(scrubbed.contains("t=1797485837"));
+    }
+
+    @Test
     public void typedAddressBecomesUrlOrSearch() {
         assertEquals("https://example.com", MainActivity.addressOf("example.com"));
         assertEquals("https://example.com/x", MainActivity.addressOf("https://example.com/x"));

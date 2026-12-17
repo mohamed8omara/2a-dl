@@ -40,6 +40,30 @@ public final class Diag {
         }
     }
 
+    /**
+     * A link as it may be logged: scheme, host and path only. Query strings and fragments carry
+     * session tokens and signed media URLs, so they never reach the log or the diagnostics screen.
+     */
+    public static String link(String raw) {
+        if (raw == null || raw.isEmpty()) return "?";
+        try {
+            java.net.URL url = new java.net.URL(raw);
+            String host = url.getHost();
+            if (host == null || host.isEmpty()) return "?";
+            String path = url.getPath() == null ? "" : url.getPath();
+            if (path.length() > 60) path = path.substring(0, 60) + "…";
+            return url.getProtocol() + "://" + host + path;
+        } catch (Throwable ignored) {
+            return "?";
+        }
+    }
+
+    /** Scrubs every URL's query string out of free text, for anything the user can share. */
+    public static String scrub(String text) {
+        if (text == null || text.isEmpty()) return "";
+        return text.replaceAll("(https?://[^\\s?#\"']+)[?#][^\\s\"']*", "$1");
+    }
+
     public static List<String> read(Context context) {
         SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(PREF, Context.MODE_PRIVATE);

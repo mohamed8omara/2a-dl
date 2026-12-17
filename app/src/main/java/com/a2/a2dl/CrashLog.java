@@ -47,7 +47,7 @@ public final class CrashLog {
         if (error != null) {
             StringWriter writer = new StringWriter();
             error.printStackTrace(new PrintWriter(writer));
-            sb.append("\n").append(writer.toString());
+            sb.append("\n").append(Diag.scrub(writer.toString()));
         }
         sb.append("\n");
         return sb.toString();

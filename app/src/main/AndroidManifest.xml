@@ -52,6 +52,12 @@
             android:label="@string/tab_history" />
 
         <activity
+            android:name=".PrivateBrowserActivity"
+            android:exported="false"
+            android:label="@string/private_title"
+            android:process=":private" />
+
+        <activity
             android:name=".LoginWebViewActivity"
             android:exported="false"
             android:label="@string/login_title" />

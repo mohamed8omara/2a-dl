@@ -265,14 +265,14 @@ public class QueueService extends Service {
                 Log.e(TAG, "download failed", tr);
                 String message = tail(tr.getMessage());
                 Diag.log(this, "queue: error #" + item.id + " " + tr.getClass().getSimpleName()
-                        + ": " + message);
+                        + ": " + Diag.scrub(message));
                 if (hasPartialFile(tmp)) {
                     // Keep what arrived: the next attempt continues from here.
                     db.setStatus(item.id, QueueItem.STATUS_INTERRUPTED);
-                    db.setErrorText(item.id, ErrorTranslator.format(message));
+                    db.setErrorText(item.id, ErrorTranslator.format(Diag.scrub(message)));
                     Diag.log(this, "queue: kept partial file for #" + item.id);
                 } else {
-                    db.setError(item.id, ErrorTranslator.format(message));
+                    db.setError(item.id, ErrorTranslator.format(Diag.scrub(message)));
                 }
             }
         } finally {
