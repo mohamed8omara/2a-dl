@@ -290,6 +290,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
         refreshCookies();
         setupConnections();
+        setupLimits();
         resumeInterrupted();
 
         Diag.log(this, "app start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.APPLICATION_ID + ")");
@@ -355,6 +356,29 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 public void onClick(View v) {
                     Connections.set(MainActivity.this, choice);
                     Diag.log(MainActivity.this, "connections=" + choice);
+                }
+            });
+            group.addView(chip);
+        }
+    }
+
+    private void setupLimits() {
+        ChipGroup group = findViewById(R.id.chips_limits);
+        if (group == null) return;
+        group.removeAllViews();
+        int current = Limits.get(this);
+        for (final int kbps : Limits.CHOICES) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setText(Limits.label(kbps));
+            chip.setTag(kbps);
+            chip.setCheckable(true);
+            chip.setChecked(kbps == current);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Limits.set(MainActivity.this, kbps);
+                    Diag.log(MainActivity.this, "limit=" + kbps);
                 }
             });
             group.addView(chip);

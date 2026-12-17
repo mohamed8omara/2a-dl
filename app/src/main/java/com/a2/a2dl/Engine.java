@@ -129,6 +129,42 @@ public final class Engine {
         return response.getOut();
     }
 
+    /** The video's own title, before anything downloads. Empty when the site gives none. */
+    public static String realTitle(Context context, String url) throws Exception {
+        YoutubeDLRequest request = new YoutubeDLRequest(url);
+        request.addOption("--no-playlist");
+        request.addOption("--no-warnings");
+        request.addOption("--print", "%(title)s");
+        addCookieOptions(context, request, url);
+        YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
+        String out = response.getOut();
+        if (out == null) return "";
+        for (String line : out.split("\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty() && !trimmed.startsWith("[")) return trimmed;
+        }
+        return "";
+    }
+
+    /** The direct media link for one format selection, without downloading anything. */
+    public static String directUrl(Context context, String url, String formatSelector)
+            throws Exception {
+        YoutubeDLRequest request = new YoutubeDLRequest(url);
+        request.addOption("--no-playlist");
+        request.addOption("--no-warnings");
+        request.addOption("--get-url");
+        request.addOption("-f", formatSelector);
+        addCookieOptions(context, request, url);
+        YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
+        String out = response.getOut();
+        if (out == null) return "";
+        for (String line : out.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("http")) return trimmed;
+        }
+        return "";
+    }
+
     public static String download(Context context, String url, String formatSelector,
                                   List<String> extraArgs, File outDir, String processId,
                                   final Progress progress) throws Exception {
@@ -139,6 +175,11 @@ public final class Engine {
         request.addOption("--no-warnings");
         request.addOption("-o", new File(outDir, "%(title).100B.%(ext)s").getAbsolutePath());
         addCookieOptions(context, request, url);
+        int limitKbps = Limits.get(context);
+        String limitValue = Limits.ytdlpValue(limitKbps);
+        if (limitValue != null) {
+            request.addOption("--limit-rate", limitValue);
+        }
         request.addOption("-f", formatSelector);
         if (extraArgs != null) {
             for (int i = 0; i < extraArgs.size(); i++) {

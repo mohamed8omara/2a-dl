@@ -79,7 +79,12 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
         }
 
         void bind(final QueueItem item, final Actions actions) {
-            title.setText(item.title == null || item.title.isEmpty() ? item.url : item.title);
+            String shownTitle = item.title == null ? "" : item.title.trim();
+            if (shownTitle.isEmpty()) {
+                String host = Cookies.hostOf(item.url);
+                shownTitle = host == null ? item.url : host;
+            }
+            title.setText(shownTitle);
 
             String status = itemView.getContext().getString(statusLabel(item.status));
             StringBuilder info = new StringBuilder(item.label == null ? "" : item.label);
@@ -87,6 +92,10 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
             info.append(status);
             if (QueueItem.STATUS_ACTIVE.equals(item.status) && item.progress >= 0) {
                 info.append(" · ").append(item.progress).append("%");
+            }
+            if (item.isWaitingForSchedule()) {
+                info.append(" · ").append(itemView.getContext().getString(
+                        R.string.scheduled_badge, when(item.scheduledAt)));
             }
             meta.setText(info.toString());
 
@@ -136,6 +145,11 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                     actions.onCancel(item);
                 }
             });
+        }
+
+        private String when(long ts) {
+            return new java.text.SimpleDateFormat("d MMM · HH:mm", new java.util.Locale("ar"))
+                    .format(new java.util.Date(ts));
         }
 
         private String detailLine(QueueItem item) {

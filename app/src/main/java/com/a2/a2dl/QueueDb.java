@@ -13,7 +13,7 @@ import java.util.List;
 public class QueueDb extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "queue.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 4;
     private static final String TABLE = "queue";
 
     public QueueDb(Context context) {
@@ -40,6 +40,8 @@ public class QueueDb extends SQLiteOpenHelper {
                 + "size_bytes INTEGER DEFAULT 0,"
                 + "file_uri TEXT,"
                 + "error TEXT,"
+                + "media_url TEXT,"
+                + "scheduled_at INTEGER DEFAULT 0,"
                 + "created_at INTEGER,"
                 + "finished_at INTEGER)");
     }
@@ -51,6 +53,12 @@ public class QueueDb extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN speed_text TEXT");
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN eta_text TEXT");
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN frag_text TEXT");
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN scheduled_at INTEGER DEFAULT 0");
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN media_url TEXT");
         }
     }
 
@@ -65,6 +73,8 @@ public class QueueDb extends SQLiteOpenHelper {
         v.put("label", item.label);
         v.put("status", item.status);
         v.put("progress", item.progress);
+        v.put("media_url", item.mediaUrl == null ? "" : item.mediaUrl);
+        v.put("scheduled_at", item.scheduledAt);
         v.put("created_at", item.createdAt == 0 ? System.currentTimeMillis() : item.createdAt);
         long id = getWritableDatabase().insert(TABLE, null, v);
         item.id = id;
@@ -126,6 +136,13 @@ public class QueueDb extends SQLiteOpenHelper {
         getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
     }
 
+    public void setMediaUrl(long id, String mediaUrl) {
+        if (mediaUrl == null || mediaUrl.isEmpty()) return;
+        ContentValues v = new ContentValues();
+        v.put("media_url", mediaUrl);
+        getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
+    }
+
     public void setTitle(long id, String title) {
         ContentValues v = new ContentValues();
         v.put("title", title);
@@ -143,15 +160,37 @@ public class QueueDb extends SQLiteOpenHelper {
         return null;
     }
 
-    public QueueItem nextQueued() {
-        Cursor c = getReadableDatabase().query(TABLE, null, "status=?",
-                new String[]{QueueItem.STATUS_QUEUED}, null, null, "id ASC", "1");
+    /** The oldest queued item that is due now: unscheduled, or scheduled for the past. */
+    public QueueItem nextDue(long now) {
+        Cursor c = getReadableDatabase().query(TABLE, null,
+                "status=? AND (scheduled_at IS NULL OR scheduled_at<=?)",
+                new String[]{QueueItem.STATUS_QUEUED, String.valueOf(now)},
+                null, null, "id ASC", "1");
         try {
             if (c.moveToFirst()) return read(c);
         } finally {
             c.close();
         }
         return null;
+    }
+
+    /** When the next queued item becomes due, or 0 when nothing is scheduled ahead. */
+    public long nextScheduledAt(long now) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT MIN(scheduled_at) FROM " + TABLE + " WHERE status=? AND scheduled_at>?",
+                new String[]{QueueItem.STATUS_QUEUED, String.valueOf(now)});
+        try {
+            if (c.moveToFirst() && !c.isNull(0)) return c.getLong(0);
+        } finally {
+            c.close();
+        }
+        return 0L;
+    }
+
+    public void setScheduledAt(long id, long when) {
+        ContentValues v = new ContentValues();
+        v.put("scheduled_at", when);
+        getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(id)});
     }
 
     public int countByStatus(String status) {
@@ -235,6 +274,9 @@ public class QueueDb extends SQLiteOpenHelper {
         item.sizeBytes = c.getLong(c.getColumnIndexOrThrow("size_bytes"));
         item.fileUri = safe(c, "file_uri");
         item.error = safe(c, "error");
+        item.mediaUrl = safe(c, "media_url");
+        int scheduledIndex = c.getColumnIndex("scheduled_at");
+        item.scheduledAt = scheduledIndex < 0 || c.isNull(scheduledIndex) ? 0L : c.getLong(scheduledIndex);
         item.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
         item.finishedAt = c.getLong(c.getColumnIndexOrThrow("finished_at"));
         return item;

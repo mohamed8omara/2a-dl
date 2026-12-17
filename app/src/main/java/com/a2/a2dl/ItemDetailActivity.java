@@ -3,8 +3,12 @@ package com.a2.a2dl;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.view.View;
+import android.widget.DatePicker;
 import android.widget.TextView;
+import android.widget.TimePicker;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -27,6 +31,9 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
     private TextView status;
     private TextView detail;
     private TextView source;
+    private TextView mediaUrl;
+    private MaterialButton mediaCopy;
+    private MaterialButton mediaShare;
     private TextView error;
     private TextView location;
     private TextView created;
@@ -35,6 +42,7 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
     private MaterialButton secondary;
     private MaterialButton open;
     private MaterialButton login;
+    private MaterialButton schedule;
 
     public static void open(android.content.Context context, long id) {
         Intent intent = new Intent(context, ItemDetailActivity.class);
@@ -54,6 +62,9 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             status = findViewById(R.id.detail_status);
             detail = findViewById(R.id.detail_numbers);
             source = findViewById(R.id.detail_source);
+            mediaUrl = findViewById(R.id.detail_media_url);
+            mediaCopy = findViewById(R.id.btn_media_copy);
+            mediaShare = findViewById(R.id.btn_media_share);
             error = findViewById(R.id.detail_error);
             location = findViewById(R.id.detail_location);
             created = findViewById(R.id.detail_created);
@@ -62,6 +73,7 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             secondary = findViewById(R.id.detail_secondary);
             open = findViewById(R.id.detail_open);
             login = findViewById(R.id.detail_login);
+            schedule = findViewById(R.id.detail_schedule);
 
             findViewById(R.id.detail_back).setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -108,7 +120,12 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             return;
         }
 
-        title.setText(item.title == null || item.title.isEmpty() ? item.url : item.title);
+        String shownTitle = item.title == null ? "" : item.title.trim();
+        if (shownTitle.isEmpty()) {
+            String host = Cookies.hostOf(item.url);
+            shownTitle = host == null ? item.url : host;
+        }
+        title.setText(shownTitle);
         status.setText(statusText(item.status));
         detail.setText(numbers(item));
         source.setText(item.url);
@@ -166,6 +183,9 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             }
         });
 
+        renderMedia(item);
+        renderSchedule(item);
+
         final String failedUrl = item.url;
         boolean needsLogin = failed && ErrorTranslator.needsLogin(item.error);
         login.setVisibility(needsLogin ? View.VISIBLE : View.GONE);
@@ -196,6 +216,106 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
         });
     }
 
+    private void renderMedia(final QueueItem item) {
+        if (mediaUrl == null) return;
+        final String direct = item.mediaUrl == null ? "" : item.mediaUrl.trim();
+        boolean ready = !direct.isEmpty();
+        mediaUrl.setText(ready ? direct : getString(R.string.detail_media_pending));
+        mediaCopy.setVisibility(ready ? View.VISIBLE : View.GONE);
+        mediaShare.setVisibility(ready ? View.VISIBLE : View.GONE);
+        mediaCopy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                android.content.ClipboardManager manager =
+                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (manager == null) return;
+                manager.setPrimaryClip(android.content.ClipData.newPlainText("2A DL media", direct));
+                Toast.makeText(ItemDetailActivity.this, R.string.detail_media_copied,
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        mediaShare.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, direct));
+                } catch (Throwable tr) {
+                    Toast.makeText(ItemDetailActivity.this, R.string.detail_media_copied,
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    private void renderSchedule(final QueueItem item) {
+        if (schedule == null) return;
+        if (item.isFinished()) {
+            schedule.setVisibility(View.GONE);
+            return;
+        }
+        schedule.setVisibility(View.VISIBLE);
+        boolean waiting = item.isWaitingForSchedule();
+        schedule.setText(waiting ? R.string.detail_unschedule : R.string.detail_schedule);
+        schedule.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (item.isWaitingForSchedule()) {
+                    db.setScheduledAt(id, 0L);
+                    Scheduler.ensure(ItemDetailActivity.this);
+                    Toast.makeText(ItemDetailActivity.this, R.string.scheduled_cleared,
+                            Toast.LENGTH_SHORT).show();
+                    render();
+                } else {
+                    pickDate();
+                }
+            }
+        });
+    }
+
+    private void pickDate() {
+        final java.util.Calendar now = java.util.Calendar.getInstance();
+        DatePickerDialog dialog = new DatePickerDialog(this, new DatePickerDialog.OnDateSetListener() {
+            @Override
+            public void onDateSet(DatePicker view, int year, int month, int day) {
+                pickTime(year, month, day);
+            }
+        }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH),
+                now.get(java.util.Calendar.DAY_OF_MONTH));
+        dialog.getDatePicker().setMinDate(now.getTimeInMillis());
+        dialog.show();
+    }
+
+    private void pickTime(final int year, final int month, final int day) {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        TimePickerDialog dialog = new TimePickerDialog(this, new TimePickerDialog.OnTimeSetListener() {
+            @Override
+            public void onTimeSet(TimePicker view, int hour, int minute) {
+                java.util.Calendar when = java.util.Calendar.getInstance();
+                when.set(java.util.Calendar.YEAR, year);
+                when.set(java.util.Calendar.MONTH, month);
+                when.set(java.util.Calendar.DAY_OF_MONTH, day);
+                when.set(java.util.Calendar.HOUR_OF_DAY, hour);
+                when.set(java.util.Calendar.MINUTE, minute);
+                when.set(java.util.Calendar.SECOND, 0);
+                long target = when.getTimeInMillis();
+                if (target <= System.currentTimeMillis() + 30000L) {
+                    // A time that already passed means the same clock time tomorrow.
+                    target += 24L * 60 * 60 * 1000;
+                }
+                db.setScheduledAt(id, target);
+                db.setStatus(id, QueueItem.STATUS_QUEUED);
+                Scheduler.ensure(ItemDetailActivity.this);
+                Diag.log(ItemDetailActivity.this, "scheduled #" + id + " at " + target);
+                Toast.makeText(ItemDetailActivity.this, R.string.scheduled_done,
+                        Toast.LENGTH_LONG).show();
+                render();
+            }
+        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), true);
+        dialog.show();
+    }
+
     private String numbers(QueueItem item) {
         StringBuilder sb = new StringBuilder();
         if (item.label != null && !item.label.isEmpty()) sb.append(item.label);
@@ -213,6 +333,12 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
         if (!item.etaText.isEmpty()) {
             if (sb.length() > 0) sb.append(" · ");
             sb.append("باقي ").append(item.etaText);
+        }
+        if (item.isWaitingForSchedule()) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(getString(R.string.scheduled_for,
+                    new SimpleDateFormat("d MMM yyyy · HH:mm", new Locale("ar"))
+                            .format(new Date(item.scheduledAt))));
         }
         if (!item.fragText.isEmpty()) {
             if (sb.length() > 0) sb.append(" · ");

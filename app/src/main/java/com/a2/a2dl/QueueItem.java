@@ -33,8 +33,27 @@ public class QueueItem {
     public long sizeBytes = 0L;
     public String fileUri = "";
     public String error = "";
+    /** Direct media link yt-dlp resolved for this item (googlevideo / m3u8 / mp4). */
+    public String mediaUrl = "";
+    public long scheduledAt = 0L;
     public long createdAt = 0L;
     public long finishedAt = 0L;
+
+    /** True when the stored title is only a stand-in for the real video title. */
+    public boolean needsRealTitle() {
+        if (title == null || title.trim().isEmpty()) return true;
+        String value = title.trim();
+        if (value.equals(url)) return true;
+        String host = Cookies.hostOf(url);
+        if (host == null) return false;
+        String bare = host.startsWith("www.") ? host.substring(4) : host;
+        return value.equalsIgnoreCase(host) || value.equalsIgnoreCase(bare);
+    }
+
+    /** True while the item is still waiting for its scheduled time. */
+    public boolean isWaitingForSchedule() {
+        return scheduledAt > System.currentTimeMillis() && !isFinished();
+    }
 
     public boolean isFinished() {
         return STATUS_DONE.equals(status) || STATUS_ERROR.equals(status) || STATUS_CANCELED.equals(status);

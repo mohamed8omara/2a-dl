@@ -88,6 +88,8 @@ public class QueueService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_RETRY.equals(action)) {
+            // A manual retry means now, even if the item was scheduled for later.
+            db.setScheduledAt(id, 0L);
             db.setStatus(id, QueueItem.STATUS_QUEUED);
             QueueBus.notifyChanged();
             start(this);
@@ -126,7 +128,7 @@ public class QueueService extends Service {
             public void run() {
                 try {
                     while (true) {
-                        QueueItem item = db.nextQueued();
+                        QueueItem item = db.nextDue(System.currentTimeMillis());
                         if (item == null) break;
                         process(item);
                     }
@@ -135,6 +137,8 @@ public class QueueService extends Service {
                     currentId = -1;
                     currentProcess = null;
                     QueueBus.notifyChanged();
+                    // Anything scheduled for later keeps its own wake-up.
+                    Scheduler.ensure(QueueService.this);
                     stopForegroundCompat();
                     stopSelf();
                 }
@@ -163,6 +167,33 @@ public class QueueService extends Service {
         }
 
         Diag.log(this, "queue: start #" + item.id + " " + item.formatArgs());
+        if (item.needsRealTitle()) {
+            try {
+                String real = Engine.realTitle(this, item.url);
+                if (!real.isEmpty()) {
+                    item.title = real;
+                    currentTitle = real;
+                    db.setTitle(item.id, real);
+                    QueueBus.notifyChanged();
+                    updateNotification();
+                    Diag.log(this, "queue: title resolved for #" + item.id);
+                }
+            } catch (Throwable tr) {
+                Diag.log(this, "queue: title failed: " + tr.getClass().getSimpleName());
+            }
+        }
+        if (item.mediaUrl == null || item.mediaUrl.isEmpty()) {
+            try {
+                String direct = Engine.directUrl(this, item.url, item.formatArgs());
+                if (!direct.isEmpty()) {
+                    db.setMediaUrl(item.id, direct);
+                    QueueBus.notifyChanged();
+                    Diag.log(this, "queue: media url resolved for #" + item.id);
+                }
+            } catch (Throwable tr) {
+                Diag.log(this, "queue: media url failed: " + tr.getClass().getSimpleName());
+            }
+        }
         final String processId = "q" + item.id + "-" + System.currentTimeMillis();
         currentProcess = processId;
         try {

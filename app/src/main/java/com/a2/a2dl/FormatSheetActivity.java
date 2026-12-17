@@ -10,6 +10,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 
@@ -40,6 +41,10 @@ public class FormatSheetActivity extends AppCompatActivity {
     private ChipGroup chipsQuality;
     private ChipGroup chipsContainer;
     private ChipGroup chipsCodec;
+    private TextView tvCheck;
+    private MaterialButton btnDownload;
+    private org.json.JSONArray formats;
+    private boolean linkOk = false;
 
     public static void open(android.app.Activity activity, String text) {
         Intent intent = new Intent(activity, FormatSheetActivity.class);
@@ -110,6 +115,8 @@ public class FormatSheetActivity extends AppCompatActivity {
         chipsQuality = findViewById(R.id.chips_quality);
         chipsContainer = findViewById(R.id.chips_container);
         chipsCodec = findViewById(R.id.chips_codec);
+        tvCheck = findViewById(R.id.tv_check);
+        btnDownload = findViewById(R.id.btn_download);
 
         tvTitle.setText(hostOf(link));
         tvMeta.setText(link);
@@ -224,6 +231,13 @@ public class FormatSheetActivity extends AppCompatActivity {
             }
         }
 
+        chipsQuality.setOnCheckedStateChangeListener(new ChipGroup.OnCheckedStateChangeListener() {
+            @Override
+            public void onCheckedChanged(ChipGroup group, java.util.List<Integer> checkedIds) {
+                updateCheck();
+            }
+        });
+
         chipsContainer.removeAllViews();
         if (audio) {
             labelContainer.setText(R.string.label_format);
@@ -292,6 +306,7 @@ public class FormatSheetActivity extends AppCompatActivity {
                     final java.util.Set<Integer> heights = heightsOf(object);
                     if (title.isEmpty()) return;
                     mediaTitle = title;
+                    final org.json.JSONArray allFormats = object.optJSONArray("formats");
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
@@ -300,11 +315,20 @@ public class FormatSheetActivity extends AppCompatActivity {
                             if (!uploader.isEmpty()) {
                                 tvMeta.setText(uploader + " · " + hostOf(link));
                             }
+                            formats = allFormats;
+                            linkOk = true;
                             applyAvailability(heights);
+                            updateCheck();
                         }
                     });
-                } catch (Throwable tr) {
+                } catch (final Throwable tr) {
                     Diag.log(FormatSheetActivity.this, "metadata failed: " + shortError(tr));
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            markInvalid(shortError(tr));
+                        }
+                    });
                 }
             }
         }, "a2dl-meta").start();
@@ -380,6 +404,122 @@ public class FormatSheetActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * The direct media link for the chosen quality, taken from the metadata already fetched, so
+     * the detail screen has it without another network round trip.
+     */
+    private String pickMediaUrl(QueueItem item) {
+        if (formats == null) return "";
+        boolean audio = FormatSelector.KIND_AUDIO.equals(item.kind);
+        int limit = 0;
+        if (!audio && item.quality != null && !"best".equals(item.quality)) {
+            try {
+                limit = Integer.parseInt(item.quality);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        String best = "";
+        long bestSize = -1;
+        for (int i = 0; i < formats.length(); i++) {
+            org.json.JSONObject format = formats.optJSONObject(i);
+            if (format == null) continue;
+            String vcodec = format.optString("vcodec", "");
+            String acodec = format.optString("acodec", "");
+            boolean hasVideo = !vcodec.isEmpty() && !"none".equals(vcodec);
+            boolean hasAudio = !acodec.isEmpty() && !"none".equals(acodec);
+            if (audio && !hasAudio) continue;
+            if (!audio && !hasVideo) continue;
+            if (!audio) {
+                int height = format.optInt("height", 0);
+                if (limit > 0 && (height <= 0 || height > limit)) continue;
+            }
+            String direct = format.optString("url", "");
+            if (direct.isEmpty() || !direct.startsWith("http")) continue;
+            long size = format.optLong("filesize", 0);
+            if (size <= 0) size = format.optLong("filesize_approx", 0);
+            if (size > bestSize) {
+                bestSize = size;
+                best = direct;
+            }
+        }
+        return best;
+    }
+
+    /** Shows whether the link works and what it will cost in size, before anything downloads. */
+    private void updateCheck() {
+        if (tvCheck == null) return;
+        if (!linkOk) return;
+        long bytes = estimate();
+        String text = getString(R.string.check_valid);
+        if (bytes > 0) {
+            text = text + " · " + getString(R.string.check_size, human(bytes));
+        }
+        tvCheck.setText(text);
+        tvCheck.setTextColor(0xFF2E7D32);
+        if (btnDownload != null) btnDownload.setEnabled(true);
+    }
+
+    private void markInvalid(String reason) {
+        if (tvCheck == null) return;
+        String title = reason;
+        try {
+            ErrorTranslator.Message message = ErrorTranslator.translate(reason);
+            if (message != null && message.title != null && !message.title.isEmpty()) {
+                title = message.title;
+            }
+        } catch (Throwable ignored) {
+        }
+        tvCheck.setText(getString(R.string.check_invalid, title));
+        tvCheck.setTextColor(0xFFC62828);
+        if (btnDownload != null) btnDownload.setEnabled(false);
+    }
+
+    /** Rough size of the chosen quality, in bytes. 0 when the site does not say. */
+    private long estimate() {
+        if (formats == null) return 0;
+        boolean audio = FormatSelector.KIND_AUDIO.equals(kind);
+        String height = selected(chipsQuality, "best");
+        int limit = 0;
+        if (!audio && !"best".equals(height)) {
+            try {
+                limit = Integer.parseInt(height);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        long bestVideo = 0;
+        boolean bestVideoHasAudio = false;
+        long bestAudio = 0;
+        for (int i = 0; i < formats.length(); i++) {
+            org.json.JSONObject format = formats.optJSONObject(i);
+            if (format == null) continue;
+            long size = format.optLong("filesize", 0);
+            if (size <= 0) size = format.optLong("filesize_approx", 0);
+            if (size <= 0) continue;
+            String vcodec = format.optString("vcodec", "");
+            String acodec = format.optString("acodec", "");
+            boolean hasVideo = !vcodec.isEmpty() && !"none".equals(vcodec);
+            boolean hasAudio = !acodec.isEmpty() && !"none".equals(acodec);
+            if (hasAudio && !hasVideo && size > bestAudio) bestAudio = size;
+            if (audio || !hasVideo) continue;
+            int h = format.optInt("height", 0);
+            if (limit > 0 && (h <= 0 || h > limit)) continue;
+            if (size > bestVideo) {
+                bestVideo = size;
+                bestVideoHasAudio = hasAudio;
+            }
+        }
+        if (audio) return bestAudio;
+        if (bestVideo <= 0) return 0;
+        return bestVideoHasAudio ? bestVideo : bestVideo + bestAudio;
+    }
+
+    private String human(long bytes) {
+        double mb = bytes / (1024.0 * 1024.0);
+        if (mb >= 1024) return String.format(java.util.Locale.US, "%.1f GB", mb / 1024.0);
+        if (mb >= 1) return String.format(java.util.Locale.US, "%.0f MB", mb);
+        return String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0);
+    }
+
     private void enqueue() {
         QueueItem item = new QueueItem();
         item.url = link;
@@ -389,7 +529,9 @@ public class FormatSheetActivity extends AppCompatActivity {
                 FormatSelector.KIND_AUDIO.equals(kind) ? "m4a" : "auto");
         item.codec = FormatSelector.KIND_AUDIO.equals(kind) ? "auto" : selected(chipsCodec, "auto");
         item.label = FormatSelector.label(kind, item.container, item.quality, item.codec);
-        item.title = mediaTitle.isEmpty() ? hostOf(link) : mediaTitle;
+        // The queue fills in the real title when the sheet could not read it in time.
+        item.title = mediaTitle;
+        item.mediaUrl = pickMediaUrl(item);
         item.status = QueueItem.STATUS_QUEUED;
         item.createdAt = System.currentTimeMillis();
 
