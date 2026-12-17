@@ -98,6 +98,9 @@ public final class Engine {
         request.addOption("--dump-single-json");
         request.addOption("--no-playlist");
         request.addOption("--no-warnings");
+        if (Cookies.exists(context)) {
+            request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
+        }
         YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
         return response.getOut();
     }
@@ -111,6 +114,9 @@ public final class Engine {
         request.addOption("--no-mtime");
         request.addOption("--no-warnings");
         request.addOption("-o", new File(outDir, "%(title).120B [%(id)s].%(ext)s").getAbsolutePath());
+        if (Cookies.exists(context)) {
+            request.addOption("--cookies", Cookies.file(context).getAbsolutePath());
+        }
         request.addOption("-f", formatSelector);
         if (extraArgs != null) {
             for (int i = 0; i < extraArgs.size(); i++) {

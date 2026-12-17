@@ -206,7 +206,7 @@ public class QueueService extends Service {
                 String message = tail(tr.getMessage());
                 Diag.log(this, "queue: error #" + item.id + " " + tr.getClass().getSimpleName()
                         + ": " + message);
-                db.setError(item.id, message);
+                db.setError(item.id, ErrorTranslator.format(message));
             }
         } finally {
             deleteRecursive(tmp);

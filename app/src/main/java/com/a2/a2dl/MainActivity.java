@@ -31,6 +31,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private static final int TAB_QUEUE = 0;
     private static final int TAB_HISTORY = 1;
     private static final int TAB_SETTINGS = 2;
+    private static final int REQ_COOKIES = 51;
 
     private TabLayout tabs;
     private RecyclerView list;
@@ -42,6 +43,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private View clipboardCard;
     private TextView clipboardUrl;
     private TextView tvDiag;
+    private TextView tvCookies;
     private String pendingClipUrl = "";
 
     private QueueDb db;
@@ -81,6 +83,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         clipboardCard = findViewById(R.id.clipboard_card);
         clipboardUrl = findViewById(R.id.clipboard_url);
         tvDiag = findViewById(R.id.tv_diag);
+        tvCookies = findViewById(R.id.tv_cookies_status);
 
         list.setLayoutManager(new LinearLayoutManager(this));
 
@@ -201,6 +204,32 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             }
         });
 
+        findViewById(R.id.btn_cookies_import).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("*/*");
+                try {
+                    startActivityForResult(pick, REQ_COOKIES);
+                } catch (Throwable tr) {
+                    Toast.makeText(MainActivity.this, R.string.cookies_import_failed, Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+
+        findViewById(R.id.btn_cookies_clear).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Cookies.clear(MainActivity.this);
+                Diag.log(MainActivity.this, "cookies cleared");
+                refreshCookies();
+                Toast.makeText(MainActivity.this, R.string.cookies_removed, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        refreshCookies();
+
         Diag.log(this, "app start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.APPLICATION_ID + ")");
 
         requestNotificationPermission();
@@ -215,6 +244,50 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         QueueBus.add(this);
         reload();
         checkClipboard();
+        refreshCookies();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_COOKIES || resultCode != RESULT_OK || data == null) return;
+        final Uri uri = data.getData();
+        if (uri == null) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                try {
+                    ok = Cookies.importFrom(MainActivity.this, uri);
+                } catch (Throwable tr) {
+                    Diag.log(MainActivity.this, "cookies import failed: " + tr.getClass().getSimpleName());
+                }
+                final boolean imported = ok;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        refreshCookies();
+                        Toast.makeText(MainActivity.this,
+                                imported ? R.string.cookies_imported : R.string.cookies_import_failed,
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "a2dl-cookies").start();
+    }
+
+    private void refreshCookies() {
+        if (tvCookies == null) return;
+        try {
+            if (Cookies.exists(this)) {
+                long size = Cookies.size(this);
+                String human = size >= 1024 ? (size / 1024) + " KB" : size + " B";
+                tvCookies.setText(getString(R.string.cookies_status_imported, human));
+            } else {
+                tvCookies.setText(R.string.cookies_status_missing);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

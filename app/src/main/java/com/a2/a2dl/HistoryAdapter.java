@@ -57,12 +57,14 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
     static class VH extends RecyclerView.ViewHolder {
         private final TextView title;
         private final TextView meta;
+        private final View retry;
         private final SimpleDateFormat format = new SimpleDateFormat("d MMM · HH:mm", new Locale("ar"));
 
         VH(@NonNull View itemView) {
             super(itemView);
             title = itemView.findViewById(R.id.tv_title);
             meta = itemView.findViewById(R.id.tv_meta);
+            retry = itemView.findViewById(R.id.btn_retry);
         }
 
         void bind(final QueueItem item, final Actions actions) {
@@ -82,6 +84,16 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
                 info.append("\n").append(item.error);
             }
             meta.setText(info.toString());
+
+            if (retry != null) {
+                retry.setVisibility(QueueItem.STATUS_ERROR.equals(item.status) ? View.VISIBLE : View.GONE);
+                retry.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        actions.onRetry(item);
+                    }
+                });
+            }
 
             itemView.setOnClickListener(new View.OnClickListener() {
                 @Override

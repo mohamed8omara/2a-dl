@@ -72,4 +72,13 @@
     <string name="diag_copy">نسخ</string>
     <string name="diag_clear">مسح</string>
     <string name="diag_copied">اتنسخ</string>
+    <string name="cookies_title">كوكيز المواقع</string>
+    <string name="cookies_help">لمواقع محتاجة تسجيل دخول (فيسبوك، إنستجرام، فيديوهات خاصة). صدّر cookies.txt من إضافة في المتصفح على الكمبيوتر، وبعدها استوردها هنا.</string>
+    <string name="cookies_import">استيراد cookies.txt</string>
+    <string name="cookies_clear">مسح</string>
+    <string name="cookies_imported">الكوكيز اتستوردت</string>
+    <string name="cookies_import_failed">الملف مش مقروء أو مش بصيغة cookies.txt</string>
+    <string name="cookies_removed">اتمسحت</string>
+    <string name="cookies_status_imported">مستورد (%1$s)</string>
+    <string name="cookies_status_missing">مش مستورد</string>
 </resources>
