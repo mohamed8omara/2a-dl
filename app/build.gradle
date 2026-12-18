@@ -20,8 +20,8 @@ android {
         applicationId "com.a2.a2dl"
         minSdk 24
         targetSdk 35
-        versionCode 11
-        versionName "0.2.0"
+        versionCode 12
+        versionName "0.2.1"
         ndk {
             abiFilters 'arm64-v8a'
         }

@@ -133,10 +133,6 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             status.setTextColor(statusColor(itemView, item.status));
 
             StringBuilder info = new StringBuilder(item.label == null ? "" : item.label);
-            if (QueueItem.STATUS_ACTIVE.equals(item.status) && item.progress >= 0) {
-                if (info.length() > 0) info.append(" · ");
-                info.append(item.progress).append("%");
-            }
             if (item.isWaitingForSchedule()) {
                 if (info.length() > 0) info.append(" · ");
                 info.append(itemView.getContext().getString(R.string.scheduled_badge, when(item.scheduledAt)));

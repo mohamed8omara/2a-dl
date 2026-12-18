@@ -647,89 +647,141 @@
                             android:text="@string/browser_go" />
                     </LinearLayout>
 
-                    <HorizontalScrollView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
                         android:layout_marginTop="10dp"
-                        android:clipToPadding="false"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp"
-                        android:scrollbars="none">
+                        android:layout_marginEnd="16dp"
+                        android:background="@drawable/soft_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="4dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="2dp">
 
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/soft_card"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingEnd="6dp"
-                            android:paddingBottom="2dp">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_back"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/browser_back"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            app:icon="@drawable/ic_back"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/brand" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_back"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:text="@string/browser_back"
-                                android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_forward"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/browser_forward"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            app:icon="@drawable/ic_forward"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/brand" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_forward"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:text="@string/browser_forward"
-                                android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_reload"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/browser_reload"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            app:icon="@drawable/ic_reload"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/brand" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_reload"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:text="@string/browser_reload"
-                                android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_home_btn"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/browser_home"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            app:icon="@drawable/ic_home"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/brand" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_home_btn"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:text="@string/browser_home"
-                                android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_media"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/browser_media"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            app:icon="@drawable/ic_media"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/brand" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_media"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:text="@string/browser_media"
-                                android:textSize="13sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_menu"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/browser_menu"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            app:icon="@drawable/ic_menu"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/brand" />
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_menu"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:text="@string/browser_menu"
-                                android:textSize="13sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/browser_download"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/browser_download"
-                                android:textSize="13sp" />
-                        </LinearLayout>
-                    </HorizontalScrollView>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_download"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="2.4"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/browser_download"
+                            android:textSize="12sp" />
+                    </LinearLayout>
 
                     <FrameLayout
                         android:id="@+id/browser_web_frame"

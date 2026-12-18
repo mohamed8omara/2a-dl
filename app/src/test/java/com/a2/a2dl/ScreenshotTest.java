@@ -24,7 +24,7 @@ import java.io.FileOutputStream;
  * checked as an image instead of a description. Not part of the app; it only writes files.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, qualifiers = "w360dp-h780dp-xxhdpi")
+@Config(sdk = 34, qualifiers = "ar-rEG-w360dp-h780dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ScreenshotTest {
 
@@ -76,6 +76,19 @@ public class ScreenshotTest {
         done.createdAt = now - 3L * 60 * 60 * 1000;
         done.finishedAt = now - 3L * 60 * 60 * 1000;
         db.insert(done);
+
+        BrowserStore.addShortcut(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                "يوتيوب", "https://www.youtube.com");
+        BrowserStore.addShortcut(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                "تويتر", "https://x.com");
+        BrowserStore.addShortcut(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                "فيسبوك", "https://www.facebook.com");
+        BrowserStore.addShortcut(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                "انستجرام", "https://www.instagram.com");
+        BrowserStore.visited(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                "Rick Astley - Never Gonna Give You Up", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        BrowserStore.visited(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+                "موسوعة", "https://ar.wikipedia.org");
 
         QueueItem failed = new QueueItem();
         failed.url = "https://example.com/archive.zip";

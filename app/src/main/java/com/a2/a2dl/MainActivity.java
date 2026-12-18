@@ -1121,6 +1121,18 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     /** Media requests the page makes: what the download sheet can be offered for. */
+    /** Keeps the media button showing how many items the page has given us. */
+    private void refreshMediaButton() {
+        try {
+            View media = findViewById(R.id.browser_media);
+            if (media instanceof TextView) {
+                ((TextView) media).setText(browserFound.isEmpty()
+                        ? "" : String.valueOf(browserFound.size()));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void collectMedia(String url) {
         String lower = url.toLowerCase(java.util.Locale.US);
         boolean media = lower.contains(".m3u8") || lower.contains(".mpd")
@@ -1133,6 +1145,12 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             if (browserFound.size() >= 60 || browserFound.contains(url)) return;
             browserFound.add(url);
         }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                refreshMediaButton();
+            }
+        });
     }
 
     private void showFoundMedia() {
