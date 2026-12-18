@@ -5,8 +5,8 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
     app:cardBackgroundColor="@color/surface"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="1dp"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="0dp"
     app:strokeColor="@color/hairline"
     app:strokeWidth="1dp">
 
@@ -87,7 +87,8 @@
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/action_cancel" />
+                android:text="@string/action_cancel"
+                android:textColor="@color/text_muted" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_primary"
