@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One playlist entry: a tick, its number, its title. -->
+<!-- One playlist entry: the tick at the right edge of an Arabic row, its number beside it,
+     then the title filling what is left and reading from the right. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
+    android:layoutDirection="rtl"
     android:minHeight="56dp"
     android:orientation="horizontal"
-    android:paddingStart="8dp"
+    android:paddingStart="12dp"
     android:paddingTop="6dp"
-    android:paddingEnd="8dp"
+    android:paddingEnd="12dp"
     android:paddingBottom="6dp">
 
     <CheckBox
@@ -19,26 +21,23 @@
         android:clickable="false"
         android:focusable="false" />
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/entry_index"
+        style="@style/Text.Muted"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="10dp"
+        android:gravity="center" />
+
+    <TextView
+        android:id="@+id/entry_title"
+        style="@style/Text.Body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="4dp"
         android:layout_weight="1"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/entry_title"
-            style="@style/Text.Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textDirection="firstStrong" />
-
-        <TextView
-            android:id="@+id/entry_index"
-            style="@style/Text.Muted"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-    </LinearLayout>
+        android:ellipsize="end"
+        android:gravity="right"
+        android:maxLines="2"
+        android:textDirection="firstStrong" />
 </LinearLayout>
