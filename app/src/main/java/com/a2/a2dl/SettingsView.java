@@ -81,7 +81,7 @@ public final class SettingsView {
         section(context, container, R.string.section_download);
         MaterialCardView download = card(context);
         LinearLayout rows = rows(download);
-        row(context, rows, R.drawable.ic_nav_downloads, R.color.brand,
+        row(context, rows, R.drawable.ic_folder, R.color.brand,
                 R.string.settings_folder, 0, host.valueSaveLocation(), true,
                 new View.OnClickListener() {
                     @Override
@@ -90,7 +90,7 @@ public final class SettingsView {
                     }
                 }, null);
         divider(context, rows);
-        row(context, rows, R.drawable.ic_nav_queues, R.color.warn,
+        row(context, rows, R.drawable.ic_layers, R.color.warn,
                 R.string.settings_concurrency, 0, host.valueConcurrency(), true,
                 new View.OnClickListener() {
                     @Override
@@ -99,7 +99,7 @@ public final class SettingsView {
                     }
                 }, null);
         divider(context, rows);
-        row(context, rows, R.drawable.ic_nav_browse, R.color.ok,
+        row(context, rows, R.drawable.ic_speed, R.color.ok,
                 R.string.settings_limit, 0, host.valueSpeedLimit(), true,
                 new View.OnClickListener() {
                     @Override
@@ -108,7 +108,7 @@ public final class SettingsView {
                     }
                 }, null);
         divider(context, rows);
-        row(context, rows, R.drawable.ic_reload, R.color.text_muted,
+        row(context, rows, R.drawable.ic_folder, R.color.text_muted,
                 R.string.settings_folders, R.string.settings_folders_hint, null, false,
                 null, new Toggle() {
                     @Override
@@ -122,7 +122,7 @@ public final class SettingsView {
                     }
                 });
         divider(context, rows);
-        row(context, rows, R.drawable.ic_nav_browse, R.color.brand,
+        row(context, rows, R.drawable.ic_wifi, R.color.brand,
                 R.string.settings_wifi_only, R.string.settings_wifi_only_hint, null, false,
                 null, new Toggle() {
                     @Override
@@ -140,7 +140,7 @@ public final class SettingsView {
         section(context, container, R.string.section_video);
         MaterialCardView video = card(context);
         LinearLayout videoRows = rows(video);
-        row(context, videoRows, R.drawable.ic_media, R.color.brand,
+        row(context, videoRows, R.drawable.ic_nav_settings, R.color.brand,
                 R.string.settings_engine, 0, host.valueEngine(), true,
                 new View.OnClickListener() {
                     @Override
@@ -153,7 +153,7 @@ public final class SettingsView {
         section(context, container, R.string.section_look);
         MaterialCardView look = card(context);
         LinearLayout lookRows = rows(look);
-        row(context, lookRows, R.drawable.ic_nav_settings, R.color.text_muted,
+        row(context, lookRows, R.drawable.ic_moon, R.color.text_muted,
                 R.string.settings_theme, 0, host.valueTheme(), true,
                 new View.OnClickListener() {
                     @Override
@@ -175,7 +175,7 @@ public final class SettingsView {
                     }
                 }, null);
         divider(context, browserRows);
-        row(context, browserRows, R.drawable.ic_nav_downloads, R.color.warn,
+        row(context, browserRows, R.drawable.ic_plug, R.color.warn,
                 R.string.settings_connections, 0, host.valueConnections(), true,
                 new View.OnClickListener() {
                     @Override
@@ -188,7 +188,7 @@ public final class SettingsView {
         section(context, container, R.string.section_about);
         MaterialCardView about = card(context);
         LinearLayout aboutRows = rows(about);
-        row(context, aboutRows, R.drawable.ic_media, R.color.text_muted,
+        row(context, aboutRows, R.drawable.ic_info, R.color.text_muted,
                 R.string.about_title, 0, host.valueAbout(), true,
                 new View.OnClickListener() {
                     @Override
@@ -197,7 +197,7 @@ public final class SettingsView {
                     }
                 }, null);
         divider(context, aboutRows);
-        row(context, aboutRows, R.drawable.ic_reload, R.color.danger,
+        row(context, aboutRows, R.drawable.ic_pulse, R.color.danger,
                 R.string.diag_title, 0, null, true,
                 new View.OnClickListener() {
                     @Override
