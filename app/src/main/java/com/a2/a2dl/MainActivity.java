@@ -1836,7 +1836,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setBackgroundResource(R.drawable.card_bg);
+                row.setBackgroundResource(R.drawable.row_card);
                 row.setPadding(dp(12), dp(10), dp(8), dp(10));
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1864,7 +1864,9 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 text.addView(title);
 
                 TextView meta = new TextView(this);
-                meta.setText(tab.host());
+                meta.setText(index == active
+                        ? tab.host() + " · " + getString(R.string.protect_site_on)
+                        : tab.host());
                 meta.setMaxLines(1);
                 meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 meta.setTextSize(12f);
@@ -1872,17 +1874,9 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 text.addView(meta);
                 row.addView(text);
 
-                if (index == active) {
-                    TextView now = new TextView(this);
-                    now.setText(R.string.protect_site_on);
-                    now.setTextSize(11f);
-                    now.setTextColor(getColor(R.color.text_muted));
-                    now.setPadding(0, 0, dp(6), 0);
-                    row.addView(now);
-                }
-
                 android.widget.ImageView close = new android.widget.ImageView(this);
                 close.setImageResource(R.drawable.ic_close);
+                close.setColorFilter(getColor(R.color.text_muted));
                 close.setPadding(dp(8), dp(8), dp(8), dp(8));
                 close.setOnClickListener(new View.OnClickListener() {
                     @Override
@@ -2361,8 +2355,13 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
             siteSwitch.setEnabled(site != null);
             siteSwitch.setChecked(site != null && !Blocking.isOffFor(this, url));
-            siteState.setText(siteSwitch.isChecked()
-                    ? R.string.protect_site_on : R.string.protect_site_off);
+            if (site == null) {
+                siteSwitch.setVisibility(View.GONE);
+                siteState.setText(R.string.browser_need_page);
+            } else {
+                siteState.setText(siteSwitch.isChecked()
+                        ? R.string.protect_site_on : R.string.protect_site_off);
+            }
             siteSwitch.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
                 @Override
                 public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
