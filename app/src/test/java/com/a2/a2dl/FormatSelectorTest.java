@@ -105,4 +105,13 @@ public class FormatSelectorTest {
         assertEquals("mp3", args.get(args.indexOf("--audio-format") + 1));
         assertFalse("best quality takes no flag", args.contains("--audio-quality"));
     }
+
+    @Test
+    public void rawAudioSkipsExtractionEntirely() {
+        assertTrue(FormatSelector.extraArgs(FormatSelector.KIND_AUDIO,
+                FormatSelector.AUDIO_RAW, "best").isEmpty());
+        assertEquals("ba/b", FormatSelector.audioFormat(FormatSelector.AUDIO_RAW));
+        assertEquals("زي الأصلي", FormatSelector.label(FormatSelector.KIND_AUDIO,
+                FormatSelector.AUDIO_RAW, "best", "auto"));
+    }
 }

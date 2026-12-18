@@ -318,9 +318,26 @@ public class QueueService extends Service {
             boolean handled = tr instanceof YoutubeDL.CanceledException
                     || QueueItem.STATUS_PAUSED.equals(status)
                     || QueueItem.STATUS_CANCELED.equals(status);
+            boolean retryRaw = false;
             if (!handled) {
                 Log.e(TAG, "download failed", tr);
                 String message = tail(tr.getMessage());
+                // An mp3 that could not be converted is not written as an mp3: the item is
+                // retried once with no extraction at all, so the source file still lands.
+                if (FormatSelector.KIND_AUDIO.equals(item.kind)
+                        && !FormatSelector.AUDIO_RAW.equals(item.container)
+                        && !FormatSelector.AUDIO_KEEP.equals(item.container)
+                        && looksLikeConversionFailure(message)) {
+                    deleteRecursive(tmp);
+                    db.setFormat(item.id, FormatSelector.AUDIO_RAW,
+                            FormatSelector.label(item.kind, FormatSelector.AUDIO_RAW,
+                                    item.quality, item.codec));
+                    db.setErrorText(item.id, "التحويل فشل، بينزل الملف زي ما هو");
+                    db.setStatus(item.id, QueueItem.STATUS_QUEUED);
+                    Diag.log(this, "queue: mp3 conversion failed for #" + item.id
+                            + ", retrying with the source file as it is");
+                    retryRaw = true;
+                }
                 Diag.log(this, "queue: error #" + item.id + " " + tr.getClass().getSimpleName()
                         + ": " + Diag.scrub(message));
                 if (hasPartialFile(tmp)) {
@@ -328,14 +345,37 @@ public class QueueService extends Service {
                     db.setStatus(item.id, QueueItem.STATUS_INTERRUPTED);
                     db.setErrorText(item.id, ErrorTranslator.format(Diag.scrub(message)));
                     Diag.log(this, "queue: kept partial file for #" + item.id);
-                } else {
+                } else if (!retryRaw) {
                     db.setError(item.id, ErrorTranslator.format(Diag.scrub(message)));
                 }
+            }
+            if (retryRaw) {
+                // The item is queued again; nudge the dispatcher once this run is out of the way.
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Thread.sleep(400);
+                        } catch (InterruptedException ignored) {
+                            return;
+                        }
+                        runLoop();
+                    }
+                }).start();
             }
         } finally {
             run.process = null;
             QueueBus.notifyChanged();
         }
+    }
+
+    /** True when yt-dlp failed while turning the download into the target format, not before. */
+    private static boolean looksLikeConversionFailure(String message) {
+        if (message == null) return false;
+        String lower = message.toLowerCase(java.util.Locale.US);
+        return lower.contains("ffmpeg") || lower.contains("postprocess")
+                || lower.contains("post-processing") || lower.contains("conversion failed")
+                || lower.contains("audio-format");
     }
 
     private String tail(String message) {

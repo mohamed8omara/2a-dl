@@ -28,6 +28,11 @@ public final class FormatSelector {
     public static final String AUDIO_KEEP = "keep";
     /** The audio target when nobody picked one: mp3, so the file plays anywhere. */
     public static final String AUDIO_DEFAULT = "mp3";
+    /**
+     * The file exactly as the site served it: no extraction, no conversion. Used when the mp3
+     * conversion itself fails, so the item still lands instead of dying.
+     */
+    public static final String AUDIO_RAW = "raw";
     public static final String[] AUDIO_FORMATS = {AUDIO_DEFAULT, "m4a", "opus", "flac", AUDIO_KEEP};
     public static final String[] AUDIO_QUALITIES = {"best", "320", "192", "128"};
 
@@ -129,6 +134,7 @@ public final class FormatSelector {
     public static List<String> extraArgs(String kind, String container, String quality) {
         List<String> args = new ArrayList<>();
         if (KIND_AUDIO.equals(kind)) {
+            if (AUDIO_RAW.equals(container)) return args;
             String format = resolveAudioFormat(container, null);
             args.add("--extract-audio");
             args.add("--audio-format");
@@ -148,7 +154,7 @@ public final class FormatSelector {
     public static String label(String kind, String container, String quality, String codec) {
         if (KIND_AUDIO.equals(kind)) {
             if (container == null || container.isEmpty()) return AUDIO_DEFAULT;
-            if (AUDIO_KEEP.equals(container)) return "زي الأصلي";
+            if (AUDIO_KEEP.equals(container) || AUDIO_RAW.equals(container)) return "زي الأصلي";
             StringBuilder sb = new StringBuilder(container);
             if (quality != null && !"best".equals(quality)) sb.append(" · ").append(quality).append("k");
             return sb.toString();
