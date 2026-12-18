@@ -12,6 +12,11 @@ public class App extends Application {
     @Override
     public void onCreate() {
         installCrashHandler();
+        try {
+            Theme.apply(this);
+        } catch (Throwable tr) {
+            Diag.log(this, "theme apply failed: " + tr.getClass().getSimpleName());
+        }
         super.onCreate();
         Diag.log(this, "App.onCreate");
         // Dynamic system colours are deliberately not applied: the Material3 dynamic-colour

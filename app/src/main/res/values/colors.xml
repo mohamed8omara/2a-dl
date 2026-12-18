@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The identity follows the launcher icon: black canvas, white ink, one red accent. -->
-    <color name="bg">#0B0B0D</color>
-    <color name="surface">#15151A</color>
-    <color name="surface_variant">#1D1D23</color>
-    <color name="text">#F7F7F9</color>
-    <color name="text_muted">#A0A0AB</color>
+    <!-- One identity, two themes: same semantic tokens, same red accent. This file is the light set. -->
+    <color name="bg">#F7F7F9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#FFFFFF</color>
+    <color name="text">#121214</color>
+    <color name="text_muted">#6B6B76</color>
     <color name="brand">#E11D2E</color>
     <color name="brand_text">#FFFFFF</color>
-    <color name="brand_container">#2A1216</color>
-    <color name="on_brand_container">#FFD9DC</color>
-    <color name="divider">#2A2A31</color>
-    <color name="hairline">#2A2A31</color>
-    <color name="ok">#22C55E</color>
+    <color name="brand_container">#FDE7E9</color>
+    <color name="on_brand_container">#7A1119</color>
+    <color name="divider">#E6E8EE</color>
+    <color name="hairline">#E6E8EE</color>
+    <color name="ok">#16A34A</color>
     <color name="danger">#E11D2E</color>
-    <color name="warn">#F59E0B</color>
-    <color name="bar_bg">#15151A</color>
-    <color name="scrim">#99000000</color>
+    <color name="warn">#B45309</color>
+    <color name="bar_bg">#FFFFFF</color>
+    <color name="scrim">#66000000</color>
     <color name="icon_background">#0B0B0B</color>
 </resources>

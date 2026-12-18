@@ -281,6 +281,37 @@
                             android:paddingBottom="12dp"
                             android:text="@string/nav_settings" />
 
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:cardCornerRadius="20dp"
+        app:strokeColor="@color/hairline"
+        app:strokeWidth="1dp"
+                            app:cardElevation="0dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:padding="18dp">
+
+                                <TextView
+                                    style="@style/Text.Muted"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/settings_theme" />
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chips_theme"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    app:selectionRequired="true"
+                                    app:singleLine="true"
+                                    app:singleSelection="true" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
 
                         <com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
@@ -686,7 +717,7 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconSize="20dp"
-                            app:iconTint="@color/brand" />
+                            app:iconTint="@color/text" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/browser_forward"
@@ -704,7 +735,7 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconSize="20dp"
-                            app:iconTint="@color/brand" />
+                            app:iconTint="@color/text" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/browser_reload"
@@ -722,7 +753,7 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconSize="20dp"
-                            app:iconTint="@color/brand" />
+                            app:iconTint="@color/text" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/browser_home_btn"
@@ -740,7 +771,7 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconSize="20dp"
-                            app:iconTint="@color/brand" />
+                            app:iconTint="@color/text" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/browser_media"
@@ -758,7 +789,7 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconSize="20dp"
-                            app:iconTint="@color/brand" />
+                            app:iconTint="@color/text" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/browser_menu"
@@ -776,7 +807,7 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconSize="20dp"
-                            app:iconTint="@color/brand" />
+                            app:iconTint="@color/text" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/browser_download"
@@ -831,7 +862,8 @@
                                 style="@style/Widget.Material3.Button.TextButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/browser_add_shortcut" />
+                                android:text="@string/browser_add_shortcut"
+                                android:textColor="@color/text" />
 
                             <TextView
                                 style="@style/Text.Section"

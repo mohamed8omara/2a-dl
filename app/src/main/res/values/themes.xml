@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.A2DL" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.A2DL" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">@color/brand_text</item>
         <item name="colorPrimaryContainer">@color/brand_container</item>
@@ -12,7 +12,7 @@
         <item name="colorOnSurfaceVariant">@color/text_muted</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 

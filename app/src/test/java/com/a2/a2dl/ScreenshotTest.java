@@ -28,6 +28,21 @@ import java.io.FileOutputStream;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ScreenshotTest {
 
+    /** A2DL_THEME=dark renders the same screens with the dark configuration. */
+    @org.junit.Before
+    public void theme() {
+        if ("dark".equals(System.getenv("A2DL_THEME"))) {
+            org.robolectric.RuntimeEnvironment.setQualifiers("+night");
+        }
+    }
+
+    private static File outDir() {
+        File dir = new File("dark".equals(System.getenv("A2DL_THEME")) ? "/tmp/shots-dark" : "/tmp/shots");
+        dir.mkdirs();
+        return dir;
+    }
+
+
     private static final int W = 1080;
     private static final int H = 2340;
 
@@ -109,10 +124,9 @@ public class ScreenshotTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         Bitmap bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(0xFFF5F6F9);
+        canvas.drawColor(androidx.core.content.ContextCompat.getColor(activity, R.color.bg));
         root.draw(canvas);
-        File dir = new File("/tmp/shots");
-        dir.mkdirs();
+        File dir = outDir();
         FileOutputStream out = new FileOutputStream(new File(dir, name));
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         out.close();
@@ -131,10 +145,9 @@ public class ScreenshotTest {
         Bitmap bitmap = Bitmap.createBitmap(W, Math.max(sheet.getMeasuredHeight(), 1),
                 Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(0xFFFFFFFF);
+        canvas.drawColor(androidx.core.content.ContextCompat.getColor(themed, R.color.bg));
         sheet.draw(canvas);
-        File dir = new File("/tmp/shots");
-        dir.mkdirs();
+        File dir = outDir();
         FileOutputStream out = new FileOutputStream(new File(dir, "06-new-link.png"));
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         out.close();

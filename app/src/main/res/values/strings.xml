@@ -145,6 +145,10 @@
     <string name="detail_media_copied">لينك الميديا اتنسخ</string>
     <string name="detail_location">مكان الحفظ</string>
     <string name="detail_created">أضيف في</string>
+    <string name="settings_theme">المظهر</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">غامق</string>
+    <string name="theme_system">حسب النظام</string>
     <string name="settings_limit">سرعة التحميل القصوى</string>
     <string name="settings_limit_hint">لو النت مشغول أو الباقة محدودة، حدّد سرعة أقل. «بلا حدود» أسرع حاجة ممكنة.</string>
     <string name="detail_schedule">جدولة التنزيل لوقت</string>

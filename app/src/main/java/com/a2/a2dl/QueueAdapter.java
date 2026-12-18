@@ -128,7 +128,8 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             }
             title.setText(shownTitle);
 
-            int statusRes = statusLabel(item.status);
+            int statusRes = item.isWaitingForSchedule()
+                    ? R.string.queues_scheduled : statusLabel(item.status);
             status.setText(statusRes);
             status.setTextColor(statusColor(itemView, item.status));
 
@@ -173,6 +174,7 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             boolean paused = QueueItem.STATUS_PAUSED.equals(item.status)
                     || QueueItem.STATUS_INTERRUPTED.equals(item.status);
             if (finished) {
+                primary.setVisibility(View.VISIBLE);
                 primary.setText(QueueItem.STATUS_DONE.equals(item.status)
                         ? R.string.action_open : R.string.action_retry);
                 primary.setOnClickListener(new View.OnClickListener() {
@@ -183,7 +185,18 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     }
                 });
                 secondary.setVisibility(View.GONE);
+            } else if (QueueItem.STATUS_QUEUED.equals(item.status)) {
+                primary.setVisibility(View.GONE);
+                secondary.setVisibility(View.VISIBLE);
+                secondary.setText(R.string.action_cancel);
+                secondary.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        actions.onCancel(item);
+                    }
+                });
             } else {
+                primary.setVisibility(View.VISIBLE);
                 primary.setText(paused ? R.string.action_resume : R.string.action_pause);
                 primary.setOnClickListener(new View.OnClickListener() {
                     @Override

@@ -303,6 +303,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         refreshCookies();
         setupConnections();
         setupLimits();
+        setupTheme();
         // Re-arm the alarm for anything scheduled while the app was closed or the phone restarted.
         Scheduler.ensure(this);
         resumeInterrupted();
@@ -370,6 +371,31 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 public void onClick(View v) {
                     Connections.set(MainActivity.this, choice);
                     Diag.log(MainActivity.this, "connections=" + choice);
+                }
+            });
+            group.addView(chip);
+        }
+    }
+
+    private void setupTheme() {
+        ChipGroup group = findViewById(R.id.chips_theme);
+        if (group == null) return;
+        group.removeAllViews();
+        final int current = Theme.get(this);
+        for (final int mode : new int[]{Theme.LIGHT, Theme.DARK, Theme.SYSTEM}) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setText(Theme.label(this, mode));
+            chip.setTag(mode);
+            chip.setCheckable(true);
+            chip.setChecked(mode == current);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (Theme.get(MainActivity.this) == mode) return;
+                    Theme.set(MainActivity.this, mode);
+                    Diag.log(MainActivity.this, "theme=" + mode);
+                    recreate();
                 }
             });
             group.addView(chip);
