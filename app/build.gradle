@@ -2,6 +2,15 @@ plugins {
     id 'com.android.application'
 }
 
+// The release keystore is never committed. Point A2DL_KEYSTORE_PROPERTIES at a properties file
+// holding storeFile, storePassword, keyAlias and keyPassword; without it the build falls back to
+// the debug signature so a plain checkout still builds.
+def keystorePropsFile = new File(System.getenv("A2DL_KEYSTORE_PROPERTIES") ?: "keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace 'com.a2.a2dl'
     compileSdk 35
@@ -18,10 +27,23 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            if (keystoreProps.containsKey("storeFile")) {
+                storeFile file(keystoreProps["storeFile"])
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig keystoreProps.containsKey("storeFile")
+                    ? signingConfigs.release
+                    : signingConfigs.debug
         }
     }
 

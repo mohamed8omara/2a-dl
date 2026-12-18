@@ -41,13 +41,15 @@
     <string name="browser_no_signins">مفيش مواقع محفوظ لها كوكيز</string>
     <string name="browser_signed_out">اتمسحت كوكيز %1$s</string>
     <string name="browser_clear">مسح</string>
-    <string name="private_title">تصفح خاص</string>
+    <string name="private_title">تصفح خاص (تجريبي)</string>
+    <string name="private_unavailable">تصفح خاص (مش متاح على أندرويد 8 أو أقدم)</string>
+    <string name="private_experimental">وضع تجريبي: العزل بينه وبين التصفح العادي محتاج تأكيد على موبايلك (الخطوات في ملاحظات الإصدار).</string>
     <string name="private_needs_newer">التصفح الخاص محتاج أندرويد 9 أو أحدث، عشان يبقى معزول فعليًا عن جلسة التطبيق العادية.</string>
     <string name="private_close">إغلاق</string>
     <string name="private_download_title">تنزيل من التصفح الخاص</string>
     <string name="private_download_body">اللي بيتحفظ: الملف نفسه في Downloads/2A DL، باسم الفيديو أو الملف وامتداده الصح، وزي أي تنزيل تاني في التطبيق.\n\nاللي مش بيتحفظ: مفيش كوكيز للموقع، مفيش تسجيل للزيارة في السجل، ومفيش اختصار.\n\nولو التنزيل محتاج تسجيل دخول، مش هيشتغل من هنا — سجّل من المتصفح العادي الأول.</string>
     <string name="private_download_go">كمّل التنزيل</string>
-    <string name="browser_private_open">تصفح خاص</string>
+    <string name="browser_private_open">تصفح خاص (تجريبي)</string>
     <string name="tab_settings">الإعدادات</string>
 
     <string name="paste_link">لصق لينك</string>
@@ -155,6 +157,7 @@
     <string name="check_size">الحجم المتوقع ≈ %1$s</string>
     <string name="check_invalid">اللينك مش شغال: %1$s</string>
     <string name="check_checking">بيفحص اللينك…</string>
+    <string name="url_field_label">اللينك</string>
     <string name="url_hint">الصق أو اكتب اللينك هنا</string>
     <string name="url_paste">لصق</string>
     <string name="url_download">تنزيل</string>
@@ -166,4 +169,40 @@
     <string name="settings_connections">عدد الاتصالات</string>
     <string name="settings_connections_hint">للمواقع اللي بتنزّل على أجزاء (زي يوتيوب). كل ما زاد، زادت السرعة، بس بعض المواقع بتحظر الاتصالات الكتير.</string>
     <string name="resume_all">استكمال الكل</string>
+
+    <!-- Bottom bar and the new screens -->
+    <string name="nav_downloads">التنزيلات</string>
+    <string name="nav_browse">تصفّح</string>
+    <string name="nav_queues">الطوابير</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="new_link">لينك جديد</string>
+    <string name="new_link_hint">الصق لينك أو اكتبه، وهنقرا منه الجودات المتاحة قبل التنزيل.</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_active">شغال</string>
+    <string name="filter_done">خلص</string>
+    <string name="filter_failed">فشل</string>
+    <string name="all_downloads">كل التنزيلات</string>
+    <string name="downloads_count">%1$d تنزيل</string>
+    <string name="queues_count">%1$d في الطابور</string>
+    <string name="queues_empty">الطوابير فاضية. مفيش حاجة مستنية أو شغالة.</string>
+    <string name="queues_active">شغال دلوقتي</string>
+    <string name="queues_waiting">مستني دوره</string>
+    <string name="queues_scheduled">مجدول</string>
+    <string name="downloads_empty_all">مفيش تنزيلات لسه. دوس «لينك جديد» أو شارك لينك من أي تطبيق.</string>
+    <string name="downloads_empty_active">مفيش حاجة شغالة دلوقتي.</string>
+    <string name="downloads_empty_done">مفيش تنزيلات خلصت لسه.</string>
+    <string name="downloads_empty_failed">مفيش تنزيلات فشلت.</string>
+    <string name="settings_engine_section">محرك التنزيل</string>
+    <string name="settings_protection_section">الحماية</string>
+    <string name="settings_notifications_section">الإشعارات</string>
+    <string name="settings_diag_section">التشخيص</string>
+    <string name="protection_toggle">حجب الإعلانات والتتبّع والمواقع الضارة</string>
+    <string name="protection_counter">اتحجب النهارده: %1$d</string>
+    <string name="notifications_hint">التطبيق بيوريك تقدم التنزيل في شريط الإشعارات. لو الإشعارات مقفولة، التقدم بيظهر جوه التطبيق بس.</string>
+    <string name="sheet_signins_title">المواقع المسجّل دخولها</string>
+    <string name="sheet_tabs_title">التابات المفتوحة</string>
+    <string name="sheet_video_title">فيديو في الصفحة</string>
+    <string name="browser_tabs">التابات (%1$d)</string>
+    <string name="browser_fullscreen_exit">خروج من الشاشة الكاملة</string>
+
 </resources>

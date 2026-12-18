@@ -47,6 +47,11 @@
         </activity>
 
         <activity
+            android:name=".AllDownloadsActivity"
+            android:exported="false"
+            android:label="@string/all_downloads" />
+
+        <activity
             android:name=".ItemDetailActivity"
             android:exported="false"
             android:label="@string/tab_history" />

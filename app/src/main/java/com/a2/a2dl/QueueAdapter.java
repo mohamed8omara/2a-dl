@@ -14,8 +14,11 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Pending queue rows: waiting, running and paused downloads. */
-public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
+/**
+ * One card per download. The same adapter draws the التنزيلات list (every item, filtered) and the
+ * الطوابير list (running, waiting and scheduled groups, with a small heading row between them).
+ */
+public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public interface Actions {
         void onPause(QueueItem item);
@@ -24,10 +27,15 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
 
         void onCancel(QueueItem item);
 
+        void onOpen(QueueItem item);
+
         void onOpenDetail(QueueItem item);
     }
 
-    private final List<QueueItem> items = new ArrayList<>();
+    private static final int TYPE_ITEM = 0;
+    private static final int TYPE_HEADER = 1;
+
+    private final List<Object> rows = new ArrayList<>();
     private final Actions actions;
 
     public QueueAdapter(Actions actions) {
@@ -35,31 +43,64 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
     }
 
     public void submit(List<QueueItem> next) {
-        items.clear();
-        if (next != null) items.addAll(next);
+        rows.clear();
+        if (next != null) rows.addAll(next);
         notifyDataSetChanged();
+    }
+
+    /** Rows may be a QueueItem or a String used as a group heading. */
+    public void submitGrouped(List<Object> next) {
+        rows.clear();
+        if (next != null) rows.addAll(next);
+        notifyDataSetChanged();
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return rows.get(position) instanceof String ? TYPE_HEADER : TYPE_ITEM;
     }
 
     @NonNull
     @Override
-    public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_queue, parent, false);
-        return new VH(view);
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == TYPE_HEADER) {
+            return new HeaderVH(inflater.inflate(R.layout.item_section, parent, false));
+        }
+        return new VH(inflater.inflate(R.layout.item_queue, parent, false));
     }
 
     @Override
-    public void onBindViewHolder(@NonNull VH holder, int position) {
-        holder.bind(items.get(position), actions);
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        Object row = rows.get(position);
+        if (holder instanceof HeaderVH) {
+            ((HeaderVH) holder).bind(String.valueOf(row));
+        } else {
+            ((VH) holder).bind((QueueItem) row, actions);
+        }
     }
 
     @Override
     public int getItemCount() {
-        return items.size();
+        return rows.size();
+    }
+
+    static class HeaderVH extends RecyclerView.ViewHolder {
+        private final TextView title;
+
+        HeaderVH(@NonNull View itemView) {
+            super(itemView);
+            title = itemView.findViewById(R.id.tv_section);
+        }
+
+        void bind(String text) {
+            title.setText(text);
+        }
     }
 
     static class VH extends RecyclerView.ViewHolder {
         private final TextView title;
+        private final TextView status;
         private final TextView meta;
         private final TextView detail;
         private final TextView location;
@@ -70,6 +111,7 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
         VH(@NonNull View itemView) {
             super(itemView);
             title = itemView.findViewById(R.id.tv_title);
+            status = itemView.findViewById(R.id.tv_status);
             meta = itemView.findViewById(R.id.tv_meta);
             detail = itemView.findViewById(R.id.tv_detail);
             location = itemView.findViewById(R.id.tv_location);
@@ -86,18 +128,21 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
             }
             title.setText(shownTitle);
 
-            String status = itemView.getContext().getString(statusLabel(item.status));
+            int statusRes = statusLabel(item.status);
+            status.setText(statusRes);
+            status.setTextColor(statusColor(itemView, item.status));
+
             StringBuilder info = new StringBuilder(item.label == null ? "" : item.label);
-            if (info.length() > 0) info.append(" · ");
-            info.append(status);
             if (QueueItem.STATUS_ACTIVE.equals(item.status) && item.progress >= 0) {
-                info.append(" · ").append(item.progress).append("%");
+                if (info.length() > 0) info.append(" · ");
+                info.append(item.progress).append("%");
             }
             if (item.isWaitingForSchedule()) {
-                info.append(" · ").append(itemView.getContext().getString(
-                        R.string.scheduled_badge, when(item.scheduledAt)));
+                if (info.length() > 0) info.append(" · ");
+                info.append(itemView.getContext().getString(R.string.scheduled_badge, when(item.scheduledAt)));
             }
             meta.setText(info.toString());
+            meta.setVisibility(info.length() == 0 ? View.GONE : View.VISIBLE);
 
             if (QueueItem.STATUS_ACTIVE.equals(item.status)) {
                 progress.setVisibility(View.VISIBLE);
@@ -107,7 +152,8 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                     progress.setIndeterminate(false);
                     progress.setProgressCompat(item.progress, true);
                 }
-            } else if (QueueItem.STATUS_PAUSED.equals(item.status)) {
+            } else if (QueueItem.STATUS_PAUSED.equals(item.status)
+                    || QueueItem.STATUS_INTERRUPTED.equals(item.status)) {
                 progress.setVisibility(View.VISIBLE);
                 progress.setIndeterminate(false);
                 progress.setProgressCompat(Math.max(item.progress, 0), false);
@@ -115,8 +161,9 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                 progress.setVisibility(View.GONE);
             }
 
-            detail.setText(detailLine(item));
-            detail.setVisibility(detailLine(item).isEmpty() ? View.GONE : View.VISIBLE);
+            String detailText = detailLine(item);
+            detail.setText(detailText);
+            detail.setVisibility(detailText.isEmpty() ? View.GONE : View.VISIBLE);
             location.setText(itemView.getContext().getString(R.string.settings_folder_value));
 
             itemView.setOnClickListener(new View.OnClickListener() {
@@ -126,25 +173,56 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                 }
             });
 
+            boolean finished = item.isFinished();
             boolean paused = QueueItem.STATUS_PAUSED.equals(item.status)
                     || QueueItem.STATUS_INTERRUPTED.equals(item.status);
-            primary.setText(paused ? R.string.action_resume : R.string.action_pause);
-            primary.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (QueueItem.STATUS_PAUSED.equals(item.status)
-                            || QueueItem.STATUS_INTERRUPTED.equals(item.status)) actions.onResume(item);
-                    else actions.onPause(item);
-                }
-            });
-            secondary.setVisibility(View.VISIBLE);
-            secondary.setText(R.string.action_cancel);
-            secondary.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    actions.onCancel(item);
-                }
-            });
+            if (finished) {
+                primary.setText(QueueItem.STATUS_DONE.equals(item.status)
+                        ? R.string.action_open : R.string.action_retry);
+                primary.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (QueueItem.STATUS_DONE.equals(item.status)) actions.onOpen(item);
+                        else actions.onResume(item);
+                    }
+                });
+                secondary.setVisibility(View.GONE);
+            } else {
+                primary.setText(paused ? R.string.action_resume : R.string.action_pause);
+                primary.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (QueueItem.STATUS_PAUSED.equals(item.status)
+                                || QueueItem.STATUS_INTERRUPTED.equals(item.status)) {
+                            actions.onResume(item);
+                        } else {
+                            actions.onPause(item);
+                        }
+                    }
+                });
+                secondary.setVisibility(View.VISIBLE);
+                secondary.setText(R.string.action_cancel);
+                secondary.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        actions.onCancel(item);
+                    }
+                });
+            }
+        }
+
+        private int statusColor(View view, String value) {
+            int color = R.color.brand;
+            if (QueueItem.STATUS_DONE.equals(value)) color = R.color.ok;
+            else if (QueueItem.STATUS_ERROR.equals(value) || QueueItem.STATUS_CANCELED.equals(value)) {
+                color = R.color.danger;
+            } else if (QueueItem.STATUS_PAUSED.equals(value)
+                    || QueueItem.STATUS_INTERRUPTED.equals(value)) {
+                color = R.color.warn;
+            } else if (QueueItem.STATUS_QUEUED.equals(value)) {
+                color = R.color.text_muted;
+            }
+            return view.getContext().getColor(color);
         }
 
         private String when(long ts) {
@@ -177,8 +255,11 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
                     sb.append("أجزاء ").append(item.fragText);
                 }
                 if (sb.length() == 0) sb.append(itemView.getContext().getString(R.string.preparing));
-            } else if (QueueItem.STATUS_QUEUED.equals(item.status)) {
-                sb.append(itemView.getContext().getString(R.string.status_queued));
+            } else if (QueueItem.STATUS_DONE.equals(item.status)) {
+                if (!item.totalText.isEmpty()) sb.append(item.totalText);
+            } else if (QueueItem.STATUS_ERROR.equals(item.status)) {
+                ErrorTranslator.Message message = ErrorTranslator.translate(item.error);
+                if (message != null && message.title != null) sb.append(message.title);
             } else if ((QueueItem.STATUS_PAUSED.equals(item.status)
                     || QueueItem.STATUS_INTERRUPTED.equals(item.status)) && item.progress >= 0) {
                 sb.append(item.progress).append("%");

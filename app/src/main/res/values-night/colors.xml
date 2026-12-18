@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#131316</color>
-    <color name="surface">#1C1B20</color>
-    <color name="surface_variant">#49454F</color>
-    <color name="text">#E6E1E6</color>
-    <color name="text_muted">#CAC4D0</color>
-    <color name="brand">#B9C3FF</color>
-    <color name="brand_text">#00218A</color>
-    <color name="brand_container">#20348C</color>
-    <color name="on_brand_container">#DDE1FF</color>
-    <color name="divider">#49454F</color>
+    <color name="bg">#0F1218</color>
+    <color name="surface">#171B23</color>
+    <color name="surface_variant">#212734</color>
+    <color name="text">#F2F4F8</color>
+    <color name="text_muted">#A7B0C0</color>
+    <color name="brand">#4C8DFF</color>
+    <color name="brand_text">#06111F</color>
+    <color name="brand_container">#16294A</color>
+    <color name="on_brand_container">#D6E4FF</color>
+    <color name="divider">#262D3A</color>
+    <color name="hairline">#262D3A</color>
+    <color name="ok">#3FBF7F</color>
+    <color name="danger">#FF6B62</color>
+    <color name="warn">#E0A33A</color>
+    <color name="bar_bg">#171B23</color>
+    <color name="scrim">#99000000</color>
 </resources>

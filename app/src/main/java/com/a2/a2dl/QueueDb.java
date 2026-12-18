@@ -228,6 +228,13 @@ public class QueueDb extends SQLiteOpenHelper {
         return readAll(c);
     }
 
+    /** Every row, newest first: the التنزيلات screen shows finished and running items together. */
+    public List<QueueItem> all() {
+        Cursor c = getReadableDatabase().query(TABLE, null, null, null, null, null,
+                "COALESCE(finished_at, created_at) DESC", "400");
+        return readAll(c);
+    }
+
     public void clearFinished() {
         getWritableDatabase().delete(TABLE, "status IN (?,?,?)",
                 new String[]{QueueItem.STATUS_DONE, QueueItem.STATUS_ERROR, QueueItem.STATUS_CANCELED});

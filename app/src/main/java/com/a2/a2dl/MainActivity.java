@@ -25,20 +25,34 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.tabs.TabLayout;
 
 import java.util.List;
 
 /** Queue, downloads history and a small settings tab. */
 public class MainActivity extends AppCompatActivity implements QueueBus.Listener {
 
-    private static final int TAB_QUEUE = 0;
-    private static final int TAB_HISTORY = 1;
-    private static final int TAB_BROWSER = 2;
+    private static final int TAB_DOWNLOADS = 0;
+    private static final int TAB_BROWSE = 1;
+    private static final int TAB_QUEUES = 2;
     private static final int TAB_SETTINGS = 3;
+
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_ACTIVE = 1;
+    private static final int FILTER_DONE = 2;
+    private static final int FILTER_FAILED = 3;
     private static final int REQ_COOKIES = 51;
 
-    private TabLayout tabs;
+    private View panelDownloads;
+    private View panelQueues;
+    private RecyclerView queuesList;
+    private TextView queuesEmpty;
+    private TextView tvDownloadsCount;
+    private TextView tvQueuesCount;
+    private ChipGroup chipsFilter;
+    private com.google.android.material.bottomsheet.BottomSheetDialog linkSheet;
+    private View linkSheetView;
+    private QueueAdapter downloadsAdapter;
+    private int currentFilter = FILTER_ALL;
     private RecyclerView list;
     private TextView empty;
     private ScrollView settingsPanel;
@@ -65,7 +79,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private QueueDb db;
     private QueueAdapter queueAdapter;
     private HistoryAdapter historyAdapter;
-    private int currentTab = TAB_QUEUE;
+    private int currentTab = TAB_DOWNLOADS;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,7 +103,13 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         Engine.start(this);
         db = new QueueDb(this);
 
-        tabs = findViewById(R.id.tabs);
+        panelDownloads = findViewById(R.id.panel_downloads);
+        panelQueues = findViewById(R.id.panel_queues);
+        queuesList = findViewById(R.id.queues_list);
+        queuesEmpty = findViewById(R.id.queues_empty);
+        tvDownloadsCount = findViewById(R.id.tv_downloads_count);
+        tvQueuesCount = findViewById(R.id.tv_queues_count);
+        chipsFilter = findViewById(R.id.chips_filter);
         list = findViewById(R.id.list);
         empty = findViewById(R.id.empty);
         settingsPanel = findViewById(R.id.settings_panel);
@@ -124,6 +144,38 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             }
 
             @Override
+            public void onOpen(QueueItem item) {
+                openFinished(item);
+            }
+
+            @Override
+            public void onOpenDetail(QueueItem item) {
+                ItemDetailActivity.open(MainActivity.this, item.id);
+            }
+        });
+
+        downloadsAdapter = new QueueAdapter(new QueueAdapter.Actions() {
+            @Override
+            public void onPause(QueueItem item) {
+                sendAction(QueueService.ACTION_PAUSE, item.id);
+            }
+
+            @Override
+            public void onResume(QueueItem item) {
+                sendAction(QueueService.ACTION_RETRY, item.id);
+            }
+
+            @Override
+            public void onCancel(QueueItem item) {
+                sendAction(QueueService.ACTION_CANCEL, item.id);
+            }
+
+            @Override
+            public void onOpen(QueueItem item) {
+                openFinished(item);
+            }
+
+            @Override
             public void onOpenDetail(QueueItem item) {
                 ItemDetailActivity.open(MainActivity.this, item.id);
             }
@@ -146,62 +198,9 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             }
         });
 
-        tabs.addTab(tabs.newTab().setText(R.string.tab_queue));
-        tabs.addTab(tabs.newTab().setText(R.string.tab_history));
-        tabs.addTab(tabs.newTab().setText(R.string.tab_browser));
-        tabs.addTab(tabs.newTab().setText(R.string.tab_settings));
-        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override
-            public void onTabSelected(TabLayout.Tab tab) {
-                currentTab = tab.getPosition();
-                if (urlCard != null) {
-                    urlCard.setVisibility(
-                            tab.getPosition() <= TAB_HISTORY ? View.VISIBLE : View.GONE);
-                }
-                reload();
-            }
+        setupBottomBar();
+        setupNewLinkSheet();
 
-            @Override
-            public void onTabUnselected(TabLayout.Tab tab) {
-            }
-
-            @Override
-            public void onTabReselected(TabLayout.Tab tab) {
-            }
-        });
-
-        findViewById(R.id.fab).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                pasteAndOpen();
-            }
-        });
-
-        if (urlInput != null) {
-            urlInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-                @Override
-                public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
-                    startTypedLink();
-                    return true;
-                }
-            });
-        }
-        if (findViewById(R.id.btn_url_paste) != null) {
-            findViewById(R.id.btn_url_paste).setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    pasteIntoField();
-                }
-            });
-        }
-        if (findViewById(R.id.btn_url_download) != null) {
-            findViewById(R.id.btn_url_download).setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    startTypedLink();
-                }
-            });
-        }
 
         btnUpdate.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -461,42 +460,260 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     private void reload() {
+        boolean downloads = currentTab == TAB_DOWNLOADS;
+        boolean browse = currentTab == TAB_BROWSE;
+        boolean queues = currentTab == TAB_QUEUES;
         boolean settings = currentTab == TAB_SETTINGS;
-        boolean browser = currentTab == TAB_BROWSER;
-        settingsPanel.setVisibility(settings ? View.VISIBLE : View.GONE);
-        if (browserPanel != null) {
-            browserPanel.setVisibility(browser ? View.VISIBLE : View.GONE);
-        }
-        list.setVisibility(settings || browser ? View.GONE : View.VISIBLE);
 
-        if (browser) {
-            empty.setVisibility(View.GONE);
+        if (panelDownloads != null) panelDownloads.setVisibility(downloads ? View.VISIBLE : View.GONE);
+        if (browserPanel != null) browserPanel.setVisibility(browse ? View.VISIBLE : View.GONE);
+        if (panelQueues != null) panelQueues.setVisibility(queues ? View.VISIBLE : View.GONE);
+        settingsPanel.setVisibility(settings ? View.VISIBLE : View.GONE);
+        updateNavSelection();
+
+        if (browse) {
             setupBrowser();
             return;
         }
 
         if (settings) {
-            empty.setVisibility(View.GONE);
             renderDiag();
             return;
         }
 
-        List<QueueItem> items;
-        if (currentTab == TAB_QUEUE) maybeWarnNotifications();
-        if (currentTab == TAB_HISTORY) {
-            list.setAdapter(historyAdapter);
-            items = db.finished();
-            historyAdapter.submit(items);
-            empty.setText(R.string.history_empty);
-        } else {
-            list.setAdapter(queueAdapter);
-            items = db.pending();
-            queueAdapter.submit(items);
-            empty.setText(R.string.queue_empty);
+        if (queues) {
+            List<QueueItem> pending = db.pending();
+            if (tvQueuesCount != null) {
+                tvQueuesCount.setText(getString(R.string.queues_count, pending.size()));
+            }
+            if (queuesList != null) {
+                queueAdapter.submitGrouped(groupSections(pending));
+            }
+            if (queuesEmpty != null) {
+                queuesEmpty.setVisibility(pending.isEmpty() ? View.VISIBLE : View.GONE);
+            }
+            return;
         }
-        empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+
+        maybeWarnNotifications();
+        List<QueueItem> shown = filterItems(db.all());
+        if (downloadsAdapter != null) downloadsAdapter.submit(shown);
+        if (tvDownloadsCount != null) {
+            tvDownloadsCount.setText(getString(R.string.downloads_count, shown.size()));
+        }
+        empty.setText(emptyTextForFilter());
+        empty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    private List<QueueItem> filterItems(List<QueueItem> all) {
+        List<QueueItem> out = new java.util.ArrayList<>();
+        if (all == null) return out;
+        for (QueueItem item : all) {
+            if (currentFilter == FILTER_ACTIVE) {
+                boolean running = QueueItem.STATUS_ACTIVE.equals(item.status)
+                        || QueueItem.STATUS_QUEUED.equals(item.status)
+                        || QueueItem.STATUS_PAUSED.equals(item.status)
+                        || QueueItem.STATUS_INTERRUPTED.equals(item.status);
+                if (!running) continue;
+            } else if (currentFilter == FILTER_DONE) {
+                if (!QueueItem.STATUS_DONE.equals(item.status)) continue;
+            } else if (currentFilter == FILTER_FAILED) {
+                if (!QueueItem.STATUS_ERROR.equals(item.status)
+                        && !QueueItem.STATUS_CANCELED.equals(item.status)) continue;
+            }
+            out.add(item);
+        }
+        return out;
+    }
+
+    private int emptyTextForFilter() {
+        if (currentFilter == FILTER_ACTIVE) return R.string.downloads_empty_active;
+        if (currentFilter == FILTER_DONE) return R.string.downloads_empty_done;
+        if (currentFilter == FILTER_FAILED) return R.string.downloads_empty_failed;
+        return R.string.downloads_empty_all;
+    }
+
+    /** Active, waiting and scheduled rows with a small heading in front of each group. */
+    private List<Object> groupSections(List<QueueItem> pending) {
+        List<Object> rows = new java.util.ArrayList<>();
+        List<QueueItem> active = new java.util.ArrayList<>();
+        List<QueueItem> waiting = new java.util.ArrayList<>();
+        List<QueueItem> scheduled = new java.util.ArrayList<>();
+        if (pending != null) {
+            for (QueueItem item : pending) {
+                if (QueueItem.STATUS_ACTIVE.equals(item.status)) active.add(item);
+                else if (item.isWaitingForSchedule()) scheduled.add(item);
+                else waiting.add(item);
+            }
+        }
+        if (!active.isEmpty()) {
+            rows.add(getString(R.string.queues_active));
+            rows.addAll(active);
+        }
+        if (!waiting.isEmpty()) {
+            rows.add(getString(R.string.queues_waiting));
+            rows.addAll(waiting);
+        }
+        if (!scheduled.isEmpty()) {
+            rows.add(getString(R.string.queues_scheduled));
+            rows.addAll(scheduled);
+        }
+        return rows;
+    }
+
+    private void setupBottomBar() {
+        findViewById(R.id.nav_downloads).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_DOWNLOADS);
+            }
+        });
+        findViewById(R.id.nav_browse).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_BROWSE);
+            }
+        });
+        findViewById(R.id.nav_queues).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_QUEUES);
+            }
+        });
+        findViewById(R.id.nav_settings).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectTab(TAB_SETTINGS);
+            }
+        });
+        findViewById(R.id.nav_new).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showNewLinkSheet();
+            }
+        });
+        findViewById(R.id.btn_all_downloads).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(MainActivity.this, AllDownloadsActivity.class));
+                } catch (Throwable tr) {
+                    Diag.log(MainActivity.this, "all downloads failed: " + tr.getClass().getSimpleName());
+                }
+            }
+        });
+        if (chipsFilter != null) {
+            chipsFilter.setOnCheckedStateChangeListener(new ChipGroup.OnCheckedStateChangeListener() {
+                @Override
+                public void onCheckedChanged(@NonNull ChipGroup group, @NonNull List<Integer> checkedIds) {
+                    if (checkedIds.isEmpty()) return;
+                    int id = checkedIds.get(0);
+                    if (id == R.id.chip_active) currentFilter = FILTER_ACTIVE;
+                    else if (id == R.id.chip_done) currentFilter = FILTER_DONE;
+                    else if (id == R.id.chip_failed) currentFilter = FILTER_FAILED;
+                    else currentFilter = FILTER_ALL;
+                    if (currentTab == TAB_DOWNLOADS) reload();
+                }
+            });
+        }
+        if (queuesList != null) {
+            queuesList.setLayoutManager(new LinearLayoutManager(this));
+            queuesList.setAdapter(queueAdapter);
+        }
+        list.setLayoutManager(new LinearLayoutManager(this));
+        list.setAdapter(downloadsAdapter);
+    }
+
+    private void setupNewLinkSheet() {
+        try {
+            linkSheetView = getLayoutInflater().inflate(R.layout.sheet_new_link, null);
+            linkSheet = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+            linkSheet.setContentView(linkSheetView);
+            urlCard = linkSheetView.findViewById(R.id.url_card);
+            urlInput = linkSheetView.findViewById(R.id.url_input);
+            if (urlInput != null) {
+                urlInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                    @Override
+                    public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                        startTypedLink();
+                        return true;
+                    }
+                });
+            }
+            View paste = linkSheetView.findViewById(R.id.btn_url_paste);
+            if (paste != null) {
+                paste.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pasteIntoField();
+                    }
+                });
+            }
+            View go = linkSheetView.findViewById(R.id.btn_url_download);
+            if (go != null) {
+                go.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        startTypedLink();
+                    }
+                });
+            }
+        } catch (Throwable tr) {
+            Diag.log(this, "new link sheet setup failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void showNewLinkSheet() {
+        try {
+            if (linkSheet == null) setupNewLinkSheet();
+            if (linkSheet != null && !linkSheet.isShowing()) linkSheet.show();
+        } catch (Throwable tr) {
+            Diag.log(this, "new link sheet failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void selectTab(int tab) {
+        currentTab = tab;
+        reload();
+    }
+
+    private void updateNavSelection() {
+        setNavSelected(R.id.nav_downloads, R.id.nav_downloads_icon, R.id.nav_downloads_label,
+                currentTab == TAB_DOWNLOADS);
+        setNavSelected(R.id.nav_browse, R.id.nav_browse_icon, R.id.nav_browse_label,
+                currentTab == TAB_BROWSE);
+        setNavSelected(R.id.nav_queues, R.id.nav_queues_icon, R.id.nav_queues_label,
+                currentTab == TAB_QUEUES);
+        setNavSelected(R.id.nav_settings, R.id.nav_settings_icon, R.id.nav_settings_label,
+                currentTab == TAB_SETTINGS);
+    }
+
+    private void setNavSelected(int navId, int iconId, int labelId, boolean selected) {
+        View nav = findViewById(navId);
+        if (nav != null) nav.setSelected(selected);
+        View icon = findViewById(iconId);
+        if (icon != null) icon.setSelected(selected);
+        View label = findViewById(labelId);
+        if (label != null) label.setSelected(selected);
+    }
+
+    /** Opens a finished download from the list, or its detail screen when the file is gone. */
+    private void openFinished(QueueItem item) {
+        if (item == null) return;
+        if (QueueItem.STATUS_DONE.equals(item.status) && item.fileUri != null
+                && !item.fileUri.isEmpty()) {
+            try {
+                Intent view = new Intent(Intent.ACTION_VIEW);
+                view.setDataAndType(android.net.Uri.parse(item.fileUri), "*/*");
+                view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(view);
+                return;
+            } catch (Throwable tr) {
+                Diag.log(this, "open failed: " + tr.getClass().getSimpleName());
+            }
+        }
+        ItemDetailActivity.open(this, item.id);
+    }
 
     /** Last-resort screen: shows the failure instead of letting the app die. */
     private void showStartupError(Throwable error) {
@@ -597,6 +814,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 return;
             }
             Diag.log(this, "typed link: " + Diag.link(url));
+            if (linkSheet != null && linkSheet.isShowing()) linkSheet.dismiss();
             FormatSheetActivity.open(this, url);
         } catch (Throwable tr) {
             Diag.log(this, "typed link failed: " + tr.getClass().getSimpleName());
@@ -953,7 +1171,9 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 getString(R.string.browser_menu_bookmarks),
                 getString(R.string.browser_menu_history),
                 getString(R.string.browser_menu_signins),
-                getString(R.string.browser_private_open),
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                        ? getString(R.string.browser_private_open)
+                        : getString(R.string.private_unavailable),
                 getString(R.string.browser_menu_protection)
         };
         new androidx.appcompat.app.AlertDialog.Builder(this)
@@ -1158,14 +1378,18 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
     @Override
     public void onBackPressed() {
-        if (currentTab == TAB_BROWSER && browserWeb != null && browserWeb.canGoBack()
+        if (currentTab == TAB_BROWSE && browserWeb != null && browserWeb.canGoBack()
                 && browserFrame != null && browserFrame.getVisibility() == View.VISIBLE) {
             browserWeb.goBack();
             return;
         }
-        if (currentTab == TAB_BROWSER && browserHome != null
+        if (currentTab == TAB_BROWSE && browserHome != null
                 && browserHome.getVisibility() != View.VISIBLE) {
             showBrowserHome(true);
+            return;
+        }
+        if (currentTab != TAB_DOWNLOADS) {
+            selectTab(TAB_DOWNLOADS);
             return;
         }
         super.onBackPressed();
@@ -1349,9 +1573,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             String what = getSharedPreferences("a2dl", MODE_PRIVATE).getString("last_crash", "");
             if (at <= 0 || System.currentTimeMillis() - at > 24L * 60 * 60 * 1000) return;
             Diag.log(this, "previous crash: " + what);
-            if (tabs != null && tabs.getTabAt(TAB_SETTINGS) != null) {
-                tabs.getTabAt(TAB_SETTINGS).select();
-            }
+            selectTab(TAB_SETTINGS);
             Toast.makeText(this, "التطبيق قفل آخر مرة. سجل التشخيص تحت.", Toast.LENGTH_LONG).show();
         } catch (Throwable ignored) {
         }
