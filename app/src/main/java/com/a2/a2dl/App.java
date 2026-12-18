@@ -33,6 +33,12 @@ public class App extends Application {
             Diag.log(this, "network watch failed: " + tr.getClass().getSimpleName());
         }
         try {
+            // The blocklists refresh themselves once a week, on Wi-Fi, without asking.
+            ListUpdater.maybeRefresh(this);
+        } catch (Throwable tr) {
+            Diag.log(this, "list refresh failed: " + tr.getClass().getSimpleName());
+        }
+        try {
             Engine.start(this);
         } catch (Throwable tr) {
             CrashLog.write(this, "engine start", tr);
@@ -48,6 +54,12 @@ public class App extends Application {
             @Override
             public void onAvailable(android.net.Network network) {
                 try {
+                    try {
+                        ListUpdater.maybeRefresh(App.this);
+                    } catch (Throwable tr) {
+                        Diag.log(App.this, "list refresh on wifi failed: "
+                                + tr.getClass().getSimpleName());
+                    }
                     if (!NetRules.wifiOnly(App.this) || !NetRules.onWifi(App.this)) return;
                     QueueDb db = new QueueDb(App.this);
                     int back = db.requeueWaitingNetwork();

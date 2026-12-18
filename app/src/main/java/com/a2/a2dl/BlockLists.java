@@ -42,6 +42,11 @@ public final class BlockLists {
     private BlockLists() {
     }
 
+    /** Builds a parsed list from host names that are already clean. */
+    public static Parsed of(List<String> blocked, List<String> kept) {
+        return new Parsed(new ArrayList<>(blocked), new ArrayList<>(kept));
+    }
+
     public static Parsed parse(String body) {
         Set<String> blocked = new LinkedHashSet<>();
         Set<String> kept = new LinkedHashSet<>();
