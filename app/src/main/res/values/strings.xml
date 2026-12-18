@@ -287,6 +287,11 @@
     <string name="sheet_signins_title">المواقع المسجّل دخولها</string>
     <string name="sheet_tabs_title">التابات المفتوحة</string>
     <string name="sheet_video_title">فيديو في الصفحة</string>
+    <string name="browser_tabs_title">التابات</string>
+    <string name="browser_tabs_close_all">إغلاق الكل</string>
+    <string name="browser_tabs_new">+ تبويب جديد</string>
+    <string name="browser_tabs_empty">مفيش تابات مفتوحة</string>
+    <string name="browser_tabs_new_tab">تبويب جديد</string>
     <string name="browser_tabs">التابات (%1$d)</string>
     <string name="browser_fullscreen_exit">خروج من الشاشة الكاملة</string>
 

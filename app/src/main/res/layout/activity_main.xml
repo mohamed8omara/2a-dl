@@ -541,15 +541,43 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
-                    <TextView
-                        style="@style/Text.Title"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         android:paddingStart="20dp"
                         android:paddingTop="22dp"
-                        android:paddingEnd="20dp"
-                        android:paddingBottom="8dp"
-                        android:text="@string/nav_browse" />
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="8dp">
+
+                        <TextView
+                            style="@style/Text.Title"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/nav_browse" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/browser_tabs_btn"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:contentDescription="@string/browser_tabs"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:text="1"
+                            android:textColor="@color/text"
+                            android:textSize="14sp"
+                            app:icon="@drawable/ic_tabs"
+                            app:iconGravity="textStart"
+                            app:iconPadding="4dp"
+                            app:iconSize="18dp"
+                            app:iconTint="@color/text" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"

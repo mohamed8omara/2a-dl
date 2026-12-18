@@ -49,6 +49,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private TextView tvDownloadsCount;
     private TextView tvQueuesCount;
     private ChipGroup chipsFilter;
+    private static final String BLANK_PAGE = "about:blank";
+
     private com.google.android.material.bottomsheet.BottomSheetDialog linkSheet;
     private View linkSheetView;
     private QueueAdapter downloadsAdapter;
@@ -1659,6 +1661,16 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                     if (browserWeb != null && browserWeb.canGoForward()) browserWeb.goForward();
                 }
             });
+            View tabsBtn = findViewById(R.id.browser_tabs_btn);
+            if (tabsBtn != null) {
+                tabsBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showTabs();
+                    }
+                });
+            }
+            renderTabCount();
             wireBrowserButton(R.id.browser_shield, new Runnable() {
                 @Override
                 public void run() {
@@ -1782,6 +1794,135 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                     counts[0], counts[1], counts[2]));
         } catch (Throwable tr) {
             ((TextView) protect).setText("");
+        }
+    }
+
+    /** The counter on the tab button. */
+    private void renderTabCount() {
+        try {
+            View view = findViewById(R.id.browser_tabs_btn);
+            if (!(view instanceof android.widget.TextView)) return;
+            int count = Math.max(1, Tabs.count(this));
+            ((android.widget.TextView) view).setText(String.valueOf(count));
+        } catch (Throwable tr) {
+            Diag.log(this, "tab count failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void showTabs() {
+        try {
+            final com.google.android.material.bottomsheet.BottomSheetDialog sheet =
+                    new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+            View view = getLayoutInflater().inflate(R.layout.sheet_tabs, null);
+            sheet.setContentView(view);
+            final android.widget.LinearLayout list = view.findViewById(R.id.tabs_list);
+            final java.util.List<Tabs.Tab> tabs = Tabs.all(this);
+            final int active = Tabs.active(this);
+            if (tabs.isEmpty()) {
+                TextView empty = new TextView(this);
+                empty.setText(R.string.browser_tabs_empty);
+                empty.setPadding(0, dp(12), 0, dp(12));
+                list.addView(empty);
+            }
+            for (int i = 0; i < tabs.size(); i++) {
+                final int index = i;
+                final Tabs.Tab tab = tabs.get(i);
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setBackgroundResource(R.drawable.card_bg);
+                row.setPadding(dp(12), dp(10), dp(8), dp(10));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+                params.bottomMargin = dp(8);
+                row.setLayoutParams(params);
+
+                android.widget.ImageView icon = new android.widget.ImageView(this);
+                icon.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
+                Favicons.load(this, tab.url, icon);
+                row.addView(icon);
+
+                LinearLayout text = new LinearLayout(this);
+                text.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                textParams.setMarginStart(dp(10));
+                text.setLayoutParams(textParams);
+
+                TextView title = new TextView(this);
+                title.setText(tab.title);
+                title.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+                title.setMaxLines(1);
+                title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                text.addView(title);
+
+                TextView meta = new TextView(this);
+                meta.setText(tab.host());
+                meta.setMaxLines(1);
+                meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                meta.setTextSize(12f);
+                meta.setTextColor(getColor(R.color.text_muted));
+                text.addView(meta);
+                row.addView(text);
+
+                if (index == active) {
+                    TextView now = new TextView(this);
+                    now.setText(R.string.protect_site_on);
+                    now.setTextSize(11f);
+                    now.setTextColor(getColor(R.color.text_muted));
+                    now.setPadding(0, 0, dp(6), 0);
+                    row.addView(now);
+                }
+
+                android.widget.ImageView close = new android.widget.ImageView(this);
+                close.setImageResource(R.drawable.ic_close);
+                close.setPadding(dp(8), dp(8), dp(8), dp(8));
+                close.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Tabs.close(MainActivity.this, index);
+                        sheet.dismiss();
+                        showTabs();
+                        renderTabCount();
+                    }
+                });
+                row.addView(close);
+
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Tabs.setActive(MainActivity.this, index);
+                        if (browserWeb != null && !tab.url.isEmpty()) browserWeb.loadUrl(tab.url);
+                        sheet.dismiss();
+                        renderTabCount();
+                    }
+                });
+                list.addView(row);
+            }
+
+            view.findViewById(R.id.tabs_close_all).setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Tabs.closeAll(MainActivity.this);
+                    sheet.dismiss();
+                    renderTabCount();
+                    if (browserWeb != null) browserWeb.loadUrl(BLANK_PAGE);
+                }
+            });
+            view.findViewById(R.id.tabs_new).setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Tabs.open(MainActivity.this, BLANK_PAGE,
+                            getString(R.string.browser_tabs_new_tab));
+                    sheet.dismiss();
+                    renderTabCount();
+                    if (browserWeb != null) browserWeb.loadUrl(BLANK_PAGE);
+                }
+            });
+            sheet.show();
+        } catch (Throwable tr) {
+            Diag.log(this, "tabs sheet failed: " + tr.getClass().getSimpleName());
         }
     }
 
