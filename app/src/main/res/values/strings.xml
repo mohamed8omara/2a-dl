@@ -239,6 +239,9 @@
     <string name="playlist_count">القائمة: %1$d فيديو</string>
     <string name="playlist_download">نزّل المحدد</string>
     <string name="playlist_added">اتضاف %1$d فيديو للطابور</string>
+    <string name="playlist_select_all">تحديد الكل</string>
+    <string name="playlist_select_none">إلغاء التحديد</string>
+    <string name="playlist_download_count">نزّل المحدد (%1$d)</string>
     <string name="settings_network">الشبكة</string>
     <string name="settings_wifi_only">التحميل على الواي فاي فقط</string>
     <string name="settings_wifi_only_hint">لو شغّلت الخيار ده، أي تحميل بيستنى لما الواي فاي يرجع، وبيبان في الطابور باسم «مستني الواي فاي» بدل ما يفضل ساكت.</string>

@@ -49,6 +49,11 @@
         </activity>
 
         <activity
+            android:name=".PlaylistPickerActivity"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
+        <activity
             android:name=".AllDownloadsActivity"
             android:exported="false"
             android:label="@string/all_downloads" />

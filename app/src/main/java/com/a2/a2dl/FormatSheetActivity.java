@@ -594,6 +594,20 @@ public class FormatSheetActivity extends AppCompatActivity {
                             enqueuePlaylistAll();
                         }
                     })
+                    .setNeutralButton(R.string.playlist_pick, new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            playlistConfirmed = true;
+                            startActivity(PlaylistPickerActivity.intent(FormatSheetActivity.this,
+                                    link, kind, selected(chipsQuality, "best"),
+                                    selected(chipsContainer,
+                                            FormatSelector.KIND_AUDIO.equals(kind)
+                                                    ? FormatSelector.AUDIO_DEFAULT : "auto"),
+                                    FormatSelector.KIND_AUDIO.equals(kind)
+                                            ? "auto" : selected(chipsCodec, "auto")));
+                            finish();
+                        }
+                    })
                     .setNegativeButton(R.string.playlist_single, new android.content.DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(android.content.DialogInterface dialog, int which) {
