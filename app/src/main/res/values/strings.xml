@@ -6,6 +6,7 @@
     <string name="tab_queue">الطابور</string>
     <string name="tab_history">التنزيلات</string>
     <string name="tab_browser">متصفح</string>
+    <string name="browser_bookmark_here">ضيف الصفحه دي للاختصارات</string>
     <string name="browser_address_hint">اكتب لينك أو عنوان موقع</string>
     <string name="browser_go">فتح</string>
     <string name="browser_back">رجوع</string>

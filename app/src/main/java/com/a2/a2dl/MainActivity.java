@@ -2392,102 +2392,14 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     private void showProtection() {
-        try {
-            final com.google.android.material.bottomsheet.BottomSheetDialog sheet =
-                    new com.google.android.material.bottomsheet.BottomSheetDialog(this);
-            View view = getLayoutInflater().inflate(R.layout.sheet_protection, null);
-            sheet.setContentView(view);
-            final String url = currentPageUrl();
-            final String site = Cookies.siteOf(url);
-
-            TextView siteView = view.findViewById(R.id.protect_site);
-            siteView.setText(site == null ? getString(R.string.browser_need_page) : site);
-
-            final TextView status = view.findViewById(R.id.protect_status);
-            final TextView siteState = view.findViewById(R.id.protect_site_state);
-            final TextView updateState = view.findViewById(R.id.protect_update_state);
-            final android.widget.ProgressBar spinner =
-                    view.findViewById(R.id.protect_update_spinner);
-            final android.widget.CompoundButton adsSwitch =
-                    view.findViewById(R.id.protect_switch_ads);
-            final android.widget.CompoundButton trackersSwitch =
-                    view.findViewById(R.id.protect_switch_trackers);
-            final android.widget.CompoundButton malwareSwitch =
-                    view.findViewById(R.id.protect_switch_malware);
-            final android.widget.CompoundButton siteSwitch =
-                    view.findViewById(R.id.protect_switch_site);
-
-            status.setText(statusLine(site));
-
-            adsSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.ADS));
-            trackersSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.TRACKERS));
-            malwareSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.MALWARE));
-
-            bindProtectSwitch(adsSwitch, Blocking.Kind.ADS, sheet);
-            bindProtectSwitch(trackersSwitch, Blocking.Kind.TRACKERS, sheet);
-            bindProtectSwitch(malwareSwitch, Blocking.Kind.MALWARE, sheet);
-
-            siteSwitch.setEnabled(site != null);
-            siteSwitch.setChecked(site != null && !Blocking.isOffFor(this, url));
-            if (site == null) {
-                view.findViewById(R.id.protect_row_site).setVisibility(View.GONE);
-            } else {
-                siteState.setText(siteSwitch.isChecked()
-                        ? R.string.protect_site_on : R.string.protect_site_off);
+        ProtectionSheet.show(this, currentPageUrl(), new ProtectionSheet.OnChanged() {
+            @Override
+            public void onChanged() {
+                if (browserWeb != null) browserWeb.reload();
+                renderBrowserHome();
             }
-            siteSwitch.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
-                    if (site == null) return;
-                    Blocking.setOffFor(MainActivity.this, currentPageUrl(), !checked);
-                    siteState.setText(checked ? R.string.protect_site_on : R.string.protect_site_off);
-                    if (browserWeb != null) browserWeb.reload();
-                    renderBrowserHome();
-                }
-            });
-
-            showListState(updateState);
-            view.findViewById(R.id.protect_row_update).setOnClickListener(
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            updateState.setText(R.string.protect_update_running);
-                            spinner.setVisibility(View.VISIBLE);
-                            new Thread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    final ListUpdater.Result result = ListUpdater.refresh(MainActivity.this);
-                                    runOnUiThread(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            spinner.setVisibility(View.GONE);
-                                            if (result.ok) {
-                                                updateState.setText(String.format(
-                                                        java.util.Locale.US,
-                                                        getResources().getString(
-                                                                R.string.protect_update_ok),
-                                                        totalEntries()));
-                                            } else {
-                                                updateState.setText(getString(
-                                                        R.string.protect_update_failed,
-                                                        result.error == null ? "" : result.error));
-                                            }
-                                            status.setText(statusLine(Cookies.siteOf(
-                                                    currentPageUrl())));
-                                            renderBrowserHome();
-                                        }
-                                    });
-                                }
-                            }, "list-update-now").start();
-                        }
-                    });
-
-            sheet.show();
-        } catch (Throwable tr) {
-            Diag.log(this, "protection sheet failed: " + tr.getClass().getSimpleName());
-        }
+        });
     }
-
     private void bindProtectSwitch(android.widget.CompoundButton view,
                                    final Blocking.Kind kind,
                                    final com.google.android.material.bottomsheet.BottomSheetDialog sheet) {
