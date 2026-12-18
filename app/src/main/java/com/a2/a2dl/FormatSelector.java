@@ -26,7 +26,9 @@ public final class FormatSelector {
     public static final String[] VIDEO_CODECS = {"auto", "h264", "vp9", "av1"};
     /** "keep" means: no re-encode. A lossless source (FLAC/ALAC/WAV) stays as it is. */
     public static final String AUDIO_KEEP = "keep";
-    public static final String[] AUDIO_FORMATS = {AUDIO_KEEP, "m4a", "mp3", "opus", "flac"};
+    /** The audio target when nobody picked one: mp3, so the file plays anywhere. */
+    public static final String AUDIO_DEFAULT = "mp3";
+    public static final String[] AUDIO_FORMATS = {AUDIO_DEFAULT, "m4a", "opus", "flac", AUDIO_KEEP};
     public static final String[] AUDIO_QUALITIES = {"best", "320", "192", "128"};
 
     private FormatSelector() {
@@ -76,10 +78,19 @@ public final class FormatSelector {
         return join(candidates);
     }
 
-    /** yt-dlp {@code -f} value for an audio-only download. */
+    /**
+     * yt-dlp {@code -f} value for an audio-only download.
+     *
+     * <p>mp3 is a target, not a source: no site serves mp3 streams, so asking for
+     * {@code ext=mp3} would only ever fall through. The best audio is taken as it comes and
+     * {@code --audio-format mp3} converts it. m4a and opus do exist as sources, so there the
+     * filter is worth keeping.
+     */
     public static String audioFormat(String container) {
-        if (container == null || container.isEmpty() || AUDIO_KEEP.equals(container)) return "ba/b";
-        return "ba[ext=" + container + "]/ba/b";
+        if ("m4a".equals(container) || "opus".equals(container)) {
+            return "ba[ext=" + container + "]/ba/b";
+        }
+        return "ba/b";
     }
 
     /** True for the audio codecs that carry no quality loss, so they are never re-encoded. */
@@ -92,11 +103,12 @@ public final class FormatSelector {
     }
 
     /**
-     * The audio format to hand yt-dlp. A lossless source keeps its own codec; everything else
-     * goes to m4a as before. "keep" never triggers a re-encode of a FLAC file.
+     * The audio format to hand yt-dlp. No choice means mp3. "keep" never triggers a re-encode of
+     * a lossless file: it stays FLAC/ALAC/WAV, and anything else goes to m4a.
      */
     public static String resolveAudioFormat(String container, String sourceCodec) {
-        if (container == null || container.isEmpty() || AUDIO_KEEP.equals(container)) {
+        if (container == null || container.isEmpty()) return AUDIO_DEFAULT;
+        if (AUDIO_KEEP.equals(container)) {
             if (isLossless(sourceCodec)) {
                 String value = sourceCodec.toLowerCase(java.util.Locale.US);
                 if (value.startsWith("flac")) return "flac";
@@ -135,9 +147,8 @@ public final class FormatSelector {
 
     public static String label(String kind, String container, String quality, String codec) {
         if (KIND_AUDIO.equals(kind)) {
-            if (container == null || container.isEmpty() || AUDIO_KEEP.equals(container)) {
-                return "زي الأصلي";
-            }
+            if (container == null || container.isEmpty()) return AUDIO_DEFAULT;
+            if (AUDIO_KEEP.equals(container)) return "زي الأصلي";
             StringBuilder sb = new StringBuilder(container);
             if (quality != null && !"best".equals(quality)) sb.append(" · ").append(quality).append("k");
             return sb.toString();

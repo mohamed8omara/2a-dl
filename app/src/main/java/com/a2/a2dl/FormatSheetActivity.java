@@ -301,7 +301,7 @@ public class FormatSheetActivity extends AppCompatActivity {
             for (String c : FormatSelector.AUDIO_FORMATS) {
                 String label = FormatSelector.AUDIO_KEEP.equals(c)
                         ? getString(R.string.option_audio_keep) : c;
-                addChip(chipsContainer, label, c, FormatSelector.AUDIO_KEEP.equals(c));
+                addChip(chipsContainer, label, c, FormatSelector.AUDIO_DEFAULT.equals(c));
             }
         } else {
             labelContainer.setText(R.string.label_container);
@@ -609,7 +609,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         item.kind = kind;
         item.quality = effectiveQuality();
         item.container = selected(chipsContainer,
-                FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_KEEP : "auto");
+                FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_DEFAULT : "auto");
         item.codec = FormatSelector.KIND_AUDIO.equals(kind) ? "auto" : selected(chipsCodec, "auto");
         item.label = FormatSelector.label(kind, item.container, item.quality, item.codec);
         // The queue fills in the real title when the sheet could not read it in time.
@@ -629,7 +629,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         Toast.makeText(this, R.string.playlist_reading, Toast.LENGTH_SHORT).show();
         final String quality = selected(chipsQuality, "best");
         final String container = selected(chipsContainer,
-                FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_KEEP : "auto");
+                FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_DEFAULT : "auto");
         final String codec = FormatSelector.KIND_AUDIO.equals(kind)
                 ? "auto" : selected(chipsCodec, "auto");
         new Thread(new Runnable() {

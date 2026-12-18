@@ -83,4 +83,26 @@ public class FormatSelectorTest {
     public void keepLabelIsArabic() {
         assertEquals("زي الأصلي", FormatSelector.label(FormatSelector.KIND_AUDIO, "keep", "best", "auto"));
     }
+
+    @Test
+    public void audioDefaultsToMp3() {
+        assertEquals("mp3", FormatSelector.AUDIO_FORMATS[0]);
+        assertEquals("mp3", FormatSelector.resolveAudioFormat("", null));
+        assertEquals("mp3", FormatSelector.resolveAudioFormat(null, "aac"));
+        assertEquals("mp3", FormatSelector.label(FormatSelector.KIND_AUDIO, "", "best", "auto"));
+    }
+
+    @Test
+    public void mp3IsATargetNotASourceFilter() {
+        assertEquals("ba/b", FormatSelector.audioFormat(FormatSelector.AUDIO_DEFAULT));
+        assertEquals("ba/b", FormatSelector.audioFormat("flac"));
+    }
+
+    @Test
+    public void defaultAudioRunsExtractAudioToMp3() {
+        List<String> args = FormatSelector.extraArgs(FormatSelector.KIND_AUDIO, "", "best");
+        assertTrue(args.contains("--extract-audio"));
+        assertEquals("mp3", args.get(args.indexOf("--audio-format") + 1));
+        assertFalse("best quality takes no flag", args.contains("--audio-quality"));
+    }
 }
