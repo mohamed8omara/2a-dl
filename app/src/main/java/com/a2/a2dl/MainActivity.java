@@ -360,10 +360,6 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         refreshCookies();
         setupConnections();
         setupLimits();
-        setupTheme();
-        setupWifiOnly();
-        setupConcurrency();
-        setupFolders();
         // Re-arm the alarm for anything scheduled while the app was closed or the phone restarted.
         Scheduler.ensure(this);
         resumeInterrupted();
@@ -431,101 +427,6 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 public void onClick(View v) {
                     Connections.set(MainActivity.this, choice);
                     Diag.log(MainActivity.this, "connections=" + choice);
-                }
-            });
-            group.addView(chip);
-        }
-    }
-
-    private void setupWifiOnly() {
-        ChipGroup group = findViewById(R.id.chips_wifi_only);
-        if (group == null) return;
-        group.removeAllViews();
-        boolean current = NetRules.wifiOnly(this);
-        for (final boolean on : new boolean[]{false, true}) {
-            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
-            chip.setId(View.generateViewId());
-            chip.setText(on ? R.string.wifi_only_on : R.string.wifi_only_off);
-            chip.setCheckable(true);
-            chip.setChecked(on == current);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (NetRules.wifiOnly(MainActivity.this) == on) return;
-                    NetRules.setWifiOnly(MainActivity.this, on);
-                    Diag.log(MainActivity.this, "wifi_only=" + on);
-                    if (!on) QueueService.start(MainActivity.this);
-                }
-            });
-            group.addView(chip);
-        }
-    }
-
-    private void setupFolders() {
-        ChipGroup group = findViewById(R.id.chips_folders);
-        if (group == null) return;
-        group.removeAllViews();
-        boolean current = Folders.byType(this);
-        for (final boolean on : new boolean[]{false, true}) {
-            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
-            chip.setId(View.generateViewId());
-            chip.setText(on ? R.string.folders_on : R.string.folders_off);
-            chip.setCheckable(true);
-            chip.setChecked(on == current);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (Folders.byType(MainActivity.this) == on) return;
-                    Folders.setByType(MainActivity.this, on);
-                    Diag.log(MainActivity.this, "folders_by_type=" + on);
-                }
-            });
-            group.addView(chip);
-        }
-    }
-
-    private void setupConcurrency() {
-        ChipGroup group = findViewById(R.id.chips_concurrency);
-        if (group == null) return;
-        group.removeAllViews();
-        int current = Concurrency.get(this);
-        for (final int value : Concurrency.CHOICES) {
-            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
-            chip.setId(View.generateViewId());
-            chip.setText(Concurrency.label(this, value));
-            chip.setCheckable(true);
-            chip.setChecked(value == current);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    Concurrency.set(MainActivity.this, value);
-                    Diag.log(MainActivity.this, "concurrent=" + value);
-                    QueueService.start(MainActivity.this);
-                }
-            });
-            group.addView(chip);
-        }
-    }
-
-    private void setupTheme() {
-        ChipGroup group = findViewById(R.id.chips_theme);
-        if (group == null) return;
-        group.removeAllViews();
-        final int current = Theme.get(this);
-        for (final int mode : new int[]{Theme.LIGHT, Theme.DARK, Theme.SYSTEM}) {
-            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
-            chip.setId(View.generateViewId());
-            chip.setText(Theme.label(this, mode));
-            chip.setTag(mode);
-            chip.setCheckable(true);
-            chip.setChecked(mode == current);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (Theme.get(MainActivity.this) == mode) return;
-                    Theme.set(MainActivity.this, mode);
-                    Diag.log(MainActivity.this, "theme=" + mode);
-                    recreate();
                 }
             });
             group.addView(chip);
@@ -602,6 +503,193 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                reload();
+            }
+        });
+    }
+
+    // ---- settings ----------------------------------------------------------
+
+    private void buildSettings() {
+        LinearLayout container = findViewById(R.id.settings_rows);
+        if (container == null) return;
+        SettingsView.build(this, container, new SettingsView.Host() {
+            @Override
+            public String valueTheme() {
+                return Theme.label(MainActivity.this, Theme.get(MainActivity.this));
+            }
+
+            @Override
+            public String valueConcurrency() {
+                return Concurrency.label(MainActivity.this, Concurrency.get(MainActivity.this));
+            }
+
+            @Override
+            public String valueSpeedLimit() {
+                return Limits.label(Limits.get(MainActivity.this));
+            }
+
+            @Override
+            public String valueSaveLocation() {
+                return getString(R.string.settings_folder_value);
+            }
+
+            @Override
+            public String valueEngine() {
+                return tvEngine == null ? "" : String.valueOf(tvEngine.getText());
+            }
+
+            @Override
+            public String valueConnections() {
+                return String.valueOf(Connections.get(MainActivity.this));
+            }
+
+            @Override
+            public String valueCookies() {
+                if (tvCookies == null) return "";
+                String text = String.valueOf(tvCookies.getText());
+                return text.length() > 24 ? text.substring(0, 24) + "…" : text;
+            }
+
+            @Override
+            public String valueAbout() {
+                return getString(R.string.about_version, BuildConfig.VERSION_NAME);
+            }
+
+            @Override
+            public boolean wifiOnly() {
+                return NetRules.wifiOnly(MainActivity.this);
+            }
+
+            @Override
+            public boolean foldersByType() {
+                return Folders.byType(MainActivity.this);
+            }
+
+            @Override
+            public void onTheme() {
+                final int[] modes = new int[]{Theme.LIGHT, Theme.DARK, Theme.SYSTEM};
+                String[] labels = new String[modes.length];
+                int checked = 0;
+                int current = Theme.get(MainActivity.this);
+                for (int i = 0; i < modes.length; i++) {
+                    labels[i] = Theme.label(MainActivity.this, modes[i]);
+                    if (modes[i] == current) checked = i;
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.settings_theme)
+                        .setSingleChoiceItems(labels, checked, new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                Theme.set(MainActivity.this, modes[which]);
+                                dialog.dismiss();
+                                recreate();
+                            }
+                        })
+                        .show();
+            }
+
+            @Override
+            public void onConcurrency() {
+                final int[] values = Concurrency.CHOICES;
+                String[] labels = new String[values.length];
+                for (int i = 0; i < values.length; i++) {
+                    labels[i] = Concurrency.label(MainActivity.this, values[i]);
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.settings_concurrency)
+                        .setSingleChoiceItems(labels, -1, new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                Concurrency.set(MainActivity.this, values[which]);
+                                Queues main = db.queue(1);
+                                main.concurrency = values[which];
+                                db.updateQueue(main);
+                                dialog.dismiss();
+                                QueueService.start(MainActivity.this);
+                                reload();
+                            }
+                        })
+                        .show();
+            }
+
+            @Override
+            public void onSpeedLimit() {
+                final int[] values = Limits.CHOICES;
+                String[] labels = new String[values.length];
+                for (int i = 0; i < values.length; i++) {
+                    labels[i] = Limits.label(values[i]);
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.settings_limit)
+                        .setSingleChoiceItems(labels, -1, new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                Limits.set(MainActivity.this, values[which]);
+                                dialog.dismiss();
+                                reload();
+                            }
+                        })
+                        .show();
+            }
+
+            @Override
+            public void onSaveLocation() {
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.settings_folder)
+                        .setMessage(getString(R.string.settings_folder_value))
+                        .setPositiveButton(R.string.ok, null)
+                        .show();
+            }
+
+            @Override
+            public void onEngine() {
+                View update = findViewById(R.id.btn_update);
+                if (update != null) update.performClick();
+            }
+
+            @Override
+            public void onConnections() {
+                View import1 = findViewById(R.id.btn_cookies_import);
+                if (import1 != null) import1.performClick();
+            }
+
+            @Override
+            public void onCookies() {
+                View login = findViewById(R.id.btn_cookies_login);
+                if (login != null) login.performClick();
+            }
+
+            @Override
+            public void onAbout() {
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.about_title)
+                        .setMessage(tvAbout == null ? "" : String.valueOf(tvAbout.getText()))
+                        .setPositiveButton(R.string.ok, null)
+                        .show();
+            }
+
+            @Override
+            public void onDiag() {
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.diag_title)
+                        .setMessage(tvDiag == null ? "" : String.valueOf(tvDiag.getText()))
+                        .setPositiveButton(R.string.ok, null)
+                        .show();
+            }
+
+            @Override
+            public void onWifiOnly(boolean value) {
+                NetRules.setWifiOnly(MainActivity.this, value);
+                Diag.log(MainActivity.this, "wifi_only=" + value);
+                if (!value) QueueService.start(MainActivity.this);
+                reload();
+            }
+
+            @Override
+            public void onFoldersByType(boolean value) {
+                Folders.setByType(MainActivity.this, value);
+                Diag.log(MainActivity.this, "folders_by_type=" + value);
                 reload();
             }
         });
@@ -1092,6 +1180,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
         if (settings) {
             renderDiag();
+            refreshCookies();
+            buildSettings();
             return;
         }
 

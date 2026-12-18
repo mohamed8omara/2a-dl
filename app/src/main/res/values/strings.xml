@@ -178,6 +178,11 @@
     <string name="queue_rename">إعادة تسمية</string>
     <string name="queue_delete">حذف الطابور</string>
     <string name="queue_delete_hint">هيرجع اللي فيه للطابور الرئيسي.</string>
+    <string name="section_video">الفيديو</string>
+    <string name="settings_folder">مكان الحفظ</string>
+    <string name="settings_engine">محرك التنزيل</string>
+    <string name="about_title">عن التطبيق</string>
+    <string name="about_version">الإصدار %1$s</string>
     <string name="section_look">الشكل</string>
     <string name="section_download">التحميل</string>
     <string name="section_browser">المتصفح</string>
