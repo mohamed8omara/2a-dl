@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Zajil-style palette: light grey canvas, white cards, blue action colour. -->
-    <color name="bg">#F5F6F9</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="surface_variant">#EEF1F6</color>
-    <color name="text">#121722</color>
-    <color name="text_muted">#5C6577</color>
-    <color name="brand">#0A5FE0</color>
+    <!-- The identity follows the launcher icon: black canvas, white ink, one red accent. -->
+    <color name="bg">#0B0B0D</color>
+    <color name="surface">#15151A</color>
+    <color name="surface_variant">#1D1D23</color>
+    <color name="text">#F7F7F9</color>
+    <color name="text_muted">#A0A0AB</color>
+    <color name="brand">#E11D2E</color>
     <color name="brand_text">#FFFFFF</color>
-    <color name="brand_container">#E7EFFD</color>
-    <color name="on_brand_container">#0A3F94</color>
-    <color name="divider">#E6E8EE</color>
-    <color name="hairline">#E6E8EE</color>
-    <color name="ok">#128A4F</color>
-    <color name="danger">#C4302B</color>
-    <color name="warn">#A86A00</color>
-    <color name="bar_bg">#FFFFFF</color>
-    <color name="scrim">#66121722</color>
+    <color name="brand_container">#2A1216</color>
+    <color name="on_brand_container">#FFD9DC</color>
+    <color name="divider">#2A2A31</color>
+    <color name="hairline">#2A2A31</color>
+    <color name="ok">#22C55E</color>
+    <color name="danger">#E11D2E</color>
+    <color name="warn">#F59E0B</color>
+    <color name="bar_bg">#15151A</color>
+    <color name="scrim">#99000000</color>
+    <color name="icon_background">#0B0B0B</color>
 </resources>
