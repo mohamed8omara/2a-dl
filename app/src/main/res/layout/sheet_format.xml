@@ -90,6 +90,23 @@
             app:singleSelection="true" />
 
         <TextView
+            android:id="@+id/label_maxsize"
+            style="@style/Text.Muted"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/label_maxsize" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chips_maxsize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true" />
+
+        <TextView
             android:id="@+id/label_container"
             style="@style/Text.Muted"
             android:layout_width="wrap_content"

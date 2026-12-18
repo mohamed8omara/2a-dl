@@ -38,6 +38,12 @@ public final class Media {
         return "application/octet-stream";
     }
 
+    /** «2A DL», or «2A DL/فيديو» and so on when the user asked for a folder per type. */
+    static String subfolder(Context context, String mime) {
+        if (!Folders.byType(context)) return SUBFOLDER;
+        return SUBFOLDER + "/" + Folders.forMime(mime);
+    }
+
     public static boolean isAudioFile(String name) {
         return mimeOf(name).startsWith("audio/");
     }
@@ -50,7 +56,7 @@ public final class Media {
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
             values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + "/" + SUBFOLDER);
+                    Environment.DIRECTORY_DOWNLOADS + "/" + subfolder(context, mime));
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri target = context.getContentResolver()
                     .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
@@ -76,7 +82,7 @@ public final class Media {
 
         File dir = new File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                SUBFOLDER);
+                subfolder(context, mime));
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("could not create Downloads folder");
         File dest = new File(dir, name);
         InputStream in = null;

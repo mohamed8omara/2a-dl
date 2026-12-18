@@ -363,6 +363,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         setupTheme();
         setupWifiOnly();
         setupConcurrency();
+        setupFolders();
         // Re-arm the alarm for anything scheduled while the app was closed or the phone restarted.
         Scheduler.ensure(this);
         resumeInterrupted();
@@ -454,6 +455,29 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                     NetRules.setWifiOnly(MainActivity.this, on);
                     Diag.log(MainActivity.this, "wifi_only=" + on);
                     if (!on) QueueService.start(MainActivity.this);
+                }
+            });
+            group.addView(chip);
+        }
+    }
+
+    private void setupFolders() {
+        ChipGroup group = findViewById(R.id.chips_folders);
+        if (group == null) return;
+        group.removeAllViews();
+        boolean current = Folders.byType(this);
+        for (final boolean on : new boolean[]{false, true}) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setText(on ? R.string.folders_on : R.string.folders_off);
+            chip.setCheckable(true);
+            chip.setChecked(on == current);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (Folders.byType(MainActivity.this) == on) return;
+                    Folders.setByType(MainActivity.this, on);
+                    Diag.log(MainActivity.this, "folders_by_type=" + on);
                 }
             });
             group.addView(chip);

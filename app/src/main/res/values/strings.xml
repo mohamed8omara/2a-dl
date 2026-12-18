@@ -156,6 +156,13 @@
     <string name="detail_location">مكان الحفظ</string>
     <string name="detail_created">أضيف في</string>
     <string name="browser_shortcut_add">إضافة</string>
+    <string name="label_maxsize">أفضل جودة لحد مقاس معين</string>
+    <string name="maxsize_none">بلا حد</string>
+    <string name="maxsize_value">%1$d م.ب</string>
+    <string name="settings_folders">مجلد لكل نوع</string>
+    <string name="settings_folders_hint">لو شغّلته، الفيديو بيروح لمجلد «فيديو» والصوت لمجلد «صوت» جوه مجلد 2A DL.</string>
+    <string name="folders_on">مفتوح</string>
+    <string name="folders_off">واقف</string>
     <string name="queue_concurrency">عدد التحميلات معًا</string>
     <string name="queue_start">موعد البدء</string>
     <string name="queue_now">الآن</string>

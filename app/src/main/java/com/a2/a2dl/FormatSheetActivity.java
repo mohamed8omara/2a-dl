@@ -39,6 +39,8 @@ public class FormatSheetActivity extends AppCompatActivity {
     private TextView labelCodec;
     private ChipGroup chipsKind;
     private ChipGroup chipsQuality;
+    private ChipGroup chipsMaxSize;
+    private long maxSizeBytes;
     private ChipGroup chipsContainer;
     private ChipGroup chipsCodec;
     private TextView tvCheck;
@@ -113,6 +115,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         labelCodec = findViewById(R.id.label_codec);
         chipsKind = findViewById(R.id.chips_kind);
         chipsQuality = findViewById(R.id.chips_quality);
+        chipsMaxSize = findViewById(R.id.chips_maxsize);
         chipsContainer = findViewById(R.id.chips_container);
         chipsCodec = findViewById(R.id.chips_codec);
         tvCheck = findViewById(R.id.tv_check);
@@ -122,6 +125,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         tvMeta.setText(link);
 
         buildKindChips();
+        buildMaxSizeChips();
         applyKind(FormatSelector.KIND_VIDEO);
 
         View scrim = findViewById(R.id.sheet_scrim);
@@ -212,6 +216,59 @@ public class FormatSheetActivity extends AppCompatActivity {
                 if (!value.equals(kind)) applyKind(value);
             }
         });
+    }
+
+    private void buildMaxSizeChips() {
+        if (chipsMaxSize == null) return;
+        chipsMaxSize.removeAllViews();
+        long[] choices = new long[]{0L, 25L, 50L, 100L, 250L};
+        for (long mb : choices) {
+            String label = mb == 0 ? getString(R.string.maxsize_none)
+                    : getString(R.string.maxsize_value, mb);
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, chipsMaxSize, false);
+            chip.setId(View.generateViewId());
+            chip.setText(label);
+            chip.setTag(mb);
+            chip.setCheckable(true);
+            chip.setChecked(mb == 0);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Object tag = v.getTag();
+                    maxSizeBytes = tag == null ? 0L : (Long) tag * 1024L * 1024L;
+                    updateCheck();
+                }
+            });
+            chipsMaxSize.addView(chip);
+        }
+    }
+
+    /** The quality the cap allows, or the one the user picked when nothing fits. */
+    private String effectiveQuality() {
+        String chosen = selected(chipsQuality, "best");
+        if (maxSizeBytes <= 0) return chosen;
+        boolean audio = FormatSelector.KIND_AUDIO.equals(kind);
+        String best = Sizes.bestUnder(Sizes.byQuality(formats, audio), maxSizeBytes);
+        return best == null ? chosen : best;
+    }
+
+    /** Writes each quality's size onto its chip once the metadata is in. */
+    private void annotateQualitySizes() {
+        if (formats == null || chipsQuality == null) return;
+        boolean audio = FormatSelector.KIND_AUDIO.equals(kind);
+        java.util.Map<String, Long> sizes = Sizes.byQuality(formats, audio);
+        for (int i = 0; i < chipsQuality.getChildCount(); i++) {
+            View child = chipsQuality.getChildAt(i);
+            if (!(child instanceof Chip)) continue;
+            Chip chip = (Chip) child;
+            Object tag = chip.getTag();
+            if (tag == null) continue;
+            String key = String.valueOf(tag);
+            if ("best".equals(key)) continue;
+            Long size = sizes.get(key);
+            String base = audio ? key + "k" : key + "p";
+            chip.setText(size == null || size <= 0 ? base : base + " · " + human(size));
+        }
     }
 
     private void applyKind(String value) {
@@ -320,6 +377,7 @@ public class FormatSheetActivity extends AppCompatActivity {
                             formats = allFormats;
                             linkOk = true;
                             applyAvailability(heights);
+                            annotateQualitySizes();
                             updateCheck();
                         }
                     });
@@ -480,7 +538,7 @@ public class FormatSheetActivity extends AppCompatActivity {
     private long estimate() {
         if (formats == null) return 0;
         boolean audio = FormatSelector.KIND_AUDIO.equals(kind);
-        String height = selected(chipsQuality, "best");
+        String height = effectiveQuality();
         int limit = 0;
         if (!audio && !"best".equals(height)) {
             try {
@@ -549,7 +607,7 @@ public class FormatSheetActivity extends AppCompatActivity {
         QueueItem item = new QueueItem();
         item.url = link;
         item.kind = kind;
-        item.quality = selected(chipsQuality, "best");
+        item.quality = effectiveQuality();
         item.container = selected(chipsContainer,
                 FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_KEEP : "auto");
         item.codec = FormatSelector.KIND_AUDIO.equals(kind) ? "auto" : selected(chipsCodec, "auto");
