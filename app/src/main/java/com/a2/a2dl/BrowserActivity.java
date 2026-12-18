@@ -41,6 +41,8 @@ public class BrowserActivity extends AppCompatActivity {
     private ScrollView homeScroll;
     private LinearLayout homeColumn;
     private boolean onHome = true;
+    /** Media requests the page made: what the download pill is offered for. */
+    private final java.util.List<String> found = new java.util.ArrayList<>();
 
     public static void open(Context context) {
         context.startActivity(new Intent(context, BrowserActivity.class));
@@ -65,8 +67,10 @@ public class BrowserActivity extends AppCompatActivity {
         setupWeb();
         setupHeader();
         setupToolbar();
+        setupDownloadPill();
         renderHome();
         renderTabCount();
+        setupTabsButton();
 
         String url = getIntent().getStringExtra("url");
         if (url != null && !url.isEmpty()) load(url);
@@ -127,6 +131,7 @@ public class BrowserActivity extends AppCompatActivity {
                                     new ByteArrayInputStream(new byte[0]));
                         }
                     }
+                    collectMedia(url);
                 } catch (Throwable ignored) {
                 }
                 return null;
@@ -137,6 +142,13 @@ public class BrowserActivity extends AppCompatActivity {
                 super.onPageStarted(view, url, icon);
                 if (url != null) {
                     address.setText(url);
+                    address.setGravity(android.view.Gravity.LEFT);
+                    address.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            address.setSelection(0);
+                        }
+                    });
                     renderLock(url);
                 }
             }
@@ -146,6 +158,13 @@ public class BrowserActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 if (url != null) {
                     address.setText(url);
+                    address.setGravity(android.view.Gravity.LEFT);
+                    address.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            address.setSelection(0);
+                        }
+                    });
                     renderLock(url);
                     BrowserStore.visited(BrowserActivity.this, view.getTitle(), url);
                     Tabs.updateActive(BrowserActivity.this, url, view.getTitle());
@@ -246,6 +265,58 @@ public class BrowserActivity extends AppCompatActivity {
         });
     }
 
+    /** The counter is a button: it opens the tabs sheet. */
+    private void setupTabsButton() {
+        View counter = findViewById(R.id.browser_tab_count);
+        if (counter == null) return;
+        counter.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                TabsSheet.show(BrowserActivity.this, new TabsSheet.Host() {
+                    @Override
+                    public void onOpen(String url) {
+                        if (url == null || url.isEmpty()) {
+                            showHome();
+                        } else {
+                            load(url);
+                        }
+                        renderTabCount();
+                    }
+
+                    @Override
+                    public void onNewTab() {
+                        Tabs.open(BrowserActivity.this, "", getString(R.string.browser_tabs_new_tab));
+                        showHome();
+                        renderTabCount();
+                    }
+
+                    @Override
+                    public void onCloseAll() {
+                        renderTabCount();
+                    }
+                });
+            }
+        });
+    }
+
+    private void setupDownloadPill() {
+        View pill = findViewById(R.id.browser_download_pill);
+        if (pill == null) return;
+        pill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                downloadPage();
+            }
+        });
+        pill.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                showFound();
+                return true;
+            }
+        });
+    }
+
     private void renderHome() {
         BrowserHome.render(this, homeColumn, new BrowserHome.Host() {
             @Override
@@ -295,8 +366,10 @@ public class BrowserActivity extends AppCompatActivity {
         if (web != null) web.setVisibility(View.GONE);
         if (homeScroll != null) homeScroll.setVisibility(View.VISIBLE);
         address.setText("");
+        address.setGravity(android.view.Gravity.START);
         renderHome();
         updateBar();
+        updateDownloadPill();
     }
 
     private void load(String url) {
@@ -308,10 +381,18 @@ public class BrowserActivity extends AppCompatActivity {
             web.loadUrl(url);
         }
         address.setText(url);
+        address.setGravity(android.view.Gravity.LEFT);
+                    address.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            address.setSelection(0);
+                        }
+                    });
         renderLock(url);
         Tabs.open(this, url, Cookies.hostOf(url));
         renderTabCount();
         updateBar();
+        updateDownloadPill();
     }
 
     private void updateBar() {
@@ -336,6 +417,98 @@ public class BrowserActivity extends AppCompatActivity {
         lock.setImageTintList(android.content.res.ColorStateList.valueOf(
                 getColor(secure ? R.color.ok : R.color.text_muted)));
         lock.setAlpha(secure ? 1f : 0.35f);
+    }
+
+    /** A request the page made that looks like playable media. */
+    private void collectMedia(String url) {
+        if (url == null) return;
+        String lower = url.toLowerCase(java.util.Locale.US);
+        boolean media = lower.contains(".m3u8") || lower.contains(".mpd")
+                || lower.contains(".mp4") || lower.contains(".webm") || lower.contains(".mkv")
+                || lower.contains(".mp3") || lower.contains(".m4a") || lower.contains(".flac")
+                || lower.contains(".opus") || lower.contains(".ogg");
+        if (!media) return;
+        synchronized (found) {
+            if (found.size() >= 60 || found.contains(url)) return;
+            found.add(url);
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                updateDownloadPill();
+            }
+        });
+    }
+
+    /** The pill exists only when there is something to download on this page. */
+    private void updateDownloadPill() {
+        View pill = findViewById(R.id.browser_download_pill);
+        if (pill == null) return;
+        int count;
+        synchronized (found) {
+            count = found.size();
+        }
+        boolean engine = !onHome && EngineHosts.isHandled(currentUrl());
+        boolean show = !onHome && (engine || count > 0);
+        pill.setVisibility(show ? View.VISIBLE : View.GONE);
+        TextView text = findViewById(R.id.browser_download_text);
+        if (text != null) {
+            text.setText(count > 0
+                    ? getString(R.string.browser_download) + " · " + count
+                    : getString(R.string.browser_download));
+        }
+    }
+
+    /** Hands the page to the same format sheet the old panel opened, cookies and all. */
+    private void downloadPage() {
+        final String page = currentUrl();
+        if (page.isEmpty()) {
+            Toast.makeText(this, R.string.browser_need_page, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            CookieManager manager = CookieManager.getInstance();
+            String pageCookies = manager.getCookie(page);
+            String origin = Cookies.originOf(page);
+            String rootCookies = origin == null || origin.equals(page) ? null : manager.getCookie(origin);
+            if (Cookies.mergeFromHeader(this, page, pageCookies, rootCookies)) {
+                manager.flush();
+                Cookies.saveUserAgent(this, page, web == null
+                        ? "" : web.getSettings().getUserAgentString());
+            }
+        } catch (Throwable tr) {
+            Diag.log(this, "browser cookies failed: " + tr.getClass().getSimpleName());
+        }
+        FormatSheetActivity.open(this, page);
+    }
+
+    /** Long-press: what was actually detected, so the count is not a mystery. */
+    private void showFound() {
+        java.util.List<String> copy;
+        synchronized (found) {
+            copy = new java.util.ArrayList<>(found);
+        }
+        String page = currentUrl();
+        if (copy.isEmpty()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.browser_no_media_title)
+                    .setMessage(R.string.browser_no_media)
+                    .setPositiveButton(R.string.action_cancel, null)
+                    .show();
+            return;
+        }
+        final String[] items = copy.toArray(new String[0]);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.browser_no_media_title)
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        FormatSheetActivity.open(BrowserActivity.this, items[which]);
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+        Diag.log(this, "media on " + Cookies.hostOf(page) + ": " + copy.size());
     }
 
     private String currentUrl() {
