@@ -2170,29 +2170,128 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     private void showProtection() {
-        String url = currentPageUrl();
-        final String site = Cookies.siteOf(url);
-        boolean off = site != null && Blocking.isOffFor(this, url);
-        int[] counts = Blocking.today(this);
-        String message = getString(R.string.browser_blocked, counts[0], counts[1], counts[2]);
-        androidx.appcompat.app.AlertDialog.Builder builder =
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle(R.string.browser_menu_protection)
-                        .setMessage(message)
-                        .setPositiveButton(R.string.browser_protection_toggle,
-                                new android.content.DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(android.content.DialogInterface dialog, int which) {
-                                        if (site == null) return;
-                                        Blocking.setOffFor(MainActivity.this, currentPageUrl(),
-                                                !Blocking.isOffFor(MainActivity.this, currentPageUrl()));
-                                        if (browserWeb != null) browserWeb.reload();
-                                        renderBrowserHome();
-                                    }
-                                })
-                        .setNegativeButton(R.string.action_cancel, null);
-        if (off) builder.setMessage(message + "\n" + getString(R.string.browser_protect_off));
-        builder.show();
+        try {
+            final com.google.android.material.bottomsheet.BottomSheetDialog sheet =
+                    new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+            View view = getLayoutInflater().inflate(R.layout.sheet_protection, null);
+            sheet.setContentView(view);
+            final String url = currentPageUrl();
+            final String site = Cookies.siteOf(url);
+
+            TextView siteView = view.findViewById(R.id.protect_site);
+            siteView.setText(site == null ? getString(R.string.browser_need_page) : site);
+
+            final TextView status = view.findViewById(R.id.protect_status);
+            final TextView siteState = view.findViewById(R.id.protect_site_state);
+            final TextView updateState = view.findViewById(R.id.protect_update_state);
+            final android.widget.ProgressBar spinner =
+                    view.findViewById(R.id.protect_update_spinner);
+            final androidx.appcompat.widget.SwitchCompat adsSwitch =
+                    view.findViewById(R.id.protect_switch_ads);
+            final androidx.appcompat.widget.SwitchCompat trackersSwitch =
+                    view.findViewById(R.id.protect_switch_trackers);
+            final androidx.appcompat.widget.SwitchCompat malwareSwitch =
+                    view.findViewById(R.id.protect_switch_malware);
+            final androidx.appcompat.widget.SwitchCompat siteSwitch =
+                    view.findViewById(R.id.protect_switch_site);
+
+            int[] counts = Blocking.today(this);
+            status.setText(getString(R.string.browser_blocked_here, counts[0], counts[1], counts[2]));
+
+            adsSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.ADS));
+            trackersSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.TRACKERS));
+            malwareSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.MALWARE));
+
+            bindProtectSwitch(adsSwitch, Blocking.Kind.ADS, sheet);
+            bindProtectSwitch(trackersSwitch, Blocking.Kind.TRACKERS, sheet);
+            bindProtectSwitch(malwareSwitch, Blocking.Kind.MALWARE, sheet);
+
+            siteSwitch.setEnabled(site != null);
+            siteSwitch.setChecked(site != null && !Blocking.isOffFor(this, url));
+            siteState.setText(siteSwitch.isChecked()
+                    ? R.string.protect_site_on : R.string.protect_site_off);
+            siteSwitch.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
+                    if (site == null) return;
+                    Blocking.setOffFor(MainActivity.this, currentPageUrl(), !checked);
+                    siteState.setText(checked ? R.string.protect_site_on : R.string.protect_site_off);
+                    if (browserWeb != null) browserWeb.reload();
+                    renderBrowserHome();
+                }
+            });
+
+            showListState(updateState);
+            view.findViewById(R.id.protect_row_update).setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            updateState.setText(R.string.protect_update_running);
+                            spinner.setVisibility(View.VISIBLE);
+                            new Thread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    final ListUpdater.Result result = ListUpdater.refresh(MainActivity.this);
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            spinner.setVisibility(View.GONE);
+                                            if (result.ok) {
+                                                updateState.setText(getString(
+                                                        R.string.protect_update_ok,
+                                                        totalEntries()));
+                                            } else {
+                                                updateState.setText(getString(
+                                                        R.string.protect_update_failed,
+                                                        result.error == null ? "" : result.error));
+                                            }
+                                            status.setText(getString(R.string.browser_blocked_here,
+                                                    Blocking.today(MainActivity.this)[0],
+                                                    Blocking.today(MainActivity.this)[1],
+                                                    Blocking.today(MainActivity.this)[2]));
+                                            renderBrowserHome();
+                                        }
+                                    });
+                                }
+                            }, "list-update-now").start();
+                        }
+                    });
+
+            sheet.show();
+        } catch (Throwable tr) {
+            Diag.log(this, "protection sheet failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void bindProtectSwitch(androidx.appcompat.widget.SwitchCompat view,
+                                   final Blocking.Kind kind,
+                                   final com.google.android.material.bottomsheet.BottomSheetDialog sheet) {
+        view.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
+                Blocking.setOn(MainActivity.this, kind, checked);
+                if (browserWeb != null) browserWeb.reload();
+                renderBrowserHome();
+            }
+        });
+    }
+
+    /** How many hosts are loaded across the three lists. */
+    private int totalEntries() {
+        return Blocking.entries(this, Blocking.Kind.ADS)
+                + Blocking.entries(this, Blocking.Kind.TRACKERS)
+                + Blocking.entries(this, Blocking.Kind.MALWARE);
+    }
+
+    private void showListState(TextView view) {
+        long when = Blocking.lastUpdate(this);
+        if (when == 0L) {
+            view.setText(getString(R.string.protect_update_never, totalEntries()));
+        } else {
+            String date = new java.text.SimpleDateFormat("d MMM", new java.util.Locale("ar"))
+                    .format(new java.util.Date(when));
+            view.setText(getString(R.string.protect_update_at, date, totalEntries()));
+        }
     }
 
     /** Saves this site's cookies (unless private) and opens the download sheet for a link. */

@@ -38,6 +38,9 @@ public final class Blocking {
     private static final String KEY_TRACKERS = "protect_trackers";
     private static final String KEY_MALWARE = "protect_malware";
     private static final String KEY_UPDATED = "lists_updated_at";
+    private static final String KEY_ON_ADS = "protect_on_ads";
+    private static final String KEY_ON_TRACKERS = "protect_on_trackers";
+    private static final String KEY_ON_MALWARE = "protect_on_malware";
 
     private static long[] adsBlocked;
     private static long[] adsKept;
@@ -70,14 +73,36 @@ public final class Blocking {
         }
     }
 
-    /** Which list a host belongs to, or null when it is not listed. */
+    /** Which list a host belongs to, or null when it is not listed or its switch is off. */
     public static Kind kindOf(Context context, String rawHost) {
         load(context);
         if (rawHost == null || rawHost.isEmpty()) return null;
-        if (listed(malwareBlocked, malwareKept, rawHost)) return Kind.MALWARE;
-        if (listed(trackersBlocked, trackersKept, rawHost)) return Kind.TRACKERS;
-        if (listed(adsBlocked, adsKept, rawHost)) return Kind.ADS;
+        if (isOn(context, Kind.MALWARE) && listed(malwareBlocked, malwareKept, rawHost)) {
+            return Kind.MALWARE;
+        }
+        if (isOn(context, Kind.TRACKERS) && listed(trackersBlocked, trackersKept, rawHost)) {
+            return Kind.TRACKERS;
+        }
+        if (isOn(context, Kind.ADS) && listed(adsBlocked, adsKept, rawHost)) return Kind.ADS;
         return null;
+    }
+
+    /** Each of the three switches in the protection sheet is a real gate, on by default. */
+    public static boolean isOn(Context context, Kind kind) {
+        return prefs(context).getBoolean(keyOn(kind), true);
+    }
+
+    public static void setOn(Context context, Kind kind, boolean on) {
+        prefs(context).edit().putBoolean(keyOn(kind), on).apply();
+        Diag.log(context, "protection " + kind + ": " + (on ? "on" : "off"));
+    }
+
+    private static String keyOn(Kind kind) {
+        switch (kind) {
+            case TRACKERS: return KEY_ON_TRACKERS;
+            case MALWARE: return KEY_ON_MALWARE;
+            default: return KEY_ON_ADS;
+        }
     }
 
     /** How many hosts are loaded for a list right now. */
