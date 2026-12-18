@@ -156,6 +156,10 @@
     <string name="detail_location">مكان الحفظ</string>
     <string name="detail_created">أضيف في</string>
     <string name="browser_shortcut_add">إضافة</string>
+    <string name="browser_shortcuts_empty">لسه مفيش اختصارات. افتح أي موقع واضغط «أضف الصفحة الحالية» وهو هيظهر هنا.</string>
+    <string name="browser_visits_all">كل الزيارات</string>
+    <string name="browser_visits_clear">مسح الكل</string>
+    <string name="browser_visits_empty">لسه مفيش زيارات. اكتب لينك فوق وابدأ.</string>
     <string name="label_maxsize">أفضل جودة لحد مقاس معين</string>
     <string name="maxsize_none">بلا حد</string>
     <string name="maxsize_value">%1$d م.ب</string>

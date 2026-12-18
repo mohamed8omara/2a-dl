@@ -42,6 +42,28 @@ public final class BrowserStore {
         return read(context, KEY_SHORTCUTS, 40);
     }
 
+    /** The four sites the app starts with, once: if he removes them later they stay removed. */
+    public static void ensureDefaults(Context context) {
+        if (context.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .getBoolean("shortcuts_seeded", false)) {
+            return;
+        }
+        if (read(context, KEY_SHORTCUTS, 40).isEmpty()) {
+            addShortcut(context, "يوتيوب", "https://www.youtube.com");
+            addShortcut(context, "فيسبوك", "https://www.facebook.com");
+            addShortcut(context, "تويتر", "https://x.com");
+            addShortcut(context, "انستجرام", "https://www.instagram.com");
+        }
+        context.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .edit().putBoolean("shortcuts_seeded", true).apply();
+    }
+
+    /** Drops one address from both the recent list and the history. */
+    public static void forget(Context context, String url) {
+        remove(context, KEY_RECENT, url);
+        remove(context, KEY_HISTORY, url);
+    }
+
     public static void addShortcut(Context context, String title, String url) {
         if (url == null || url.isEmpty()) return;
         List<Entry> current = read(context, KEY_SHORTCUTS, 40);

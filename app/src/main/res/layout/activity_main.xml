@@ -752,11 +752,24 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/browser_shortcuts" />
 
-                            <com.google.android.material.chip.ChipGroup
+                            <GridLayout
                                 android:id="@+id/browser_shortcuts"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp" />
+                                android:layout_marginTop="6dp"
+                                android:columnCount="4"
+                                android:orientation="horizontal"
+                                android:useDefaultMargins="false" />
+
+                            <TextView
+                                android:id="@+id/browser_shortcuts_empty"
+                                style="@style/Text.Muted"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="@string/browser_shortcuts_empty"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/browser_add_shortcut"
@@ -779,6 +792,24 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:orientation="vertical" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/browser_visits_all"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/browser_visits_all"
+                                android:textColor="@color/brand"
+                                android:visibility="gone" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/browser_visits_clear"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/browser_visits_clear"
+                                android:textColor="@color/text"
+                                android:visibility="gone" />
 
                             <TextView
                                 android:id="@+id/browser_protect_line"

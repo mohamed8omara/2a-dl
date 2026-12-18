@@ -1732,6 +1732,12 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private View shortcutTile(String label, final String url, View.OnClickListener action) {
         View tile = getLayoutInflater().inflate(R.layout.view_shortcut_tile,
                 (android.view.ViewGroup) findViewById(R.id.browser_shortcuts), false);
+        android.widget.GridLayout.LayoutParams params = new android.widget.GridLayout.LayoutParams(
+                android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f),
+                android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f));
+        params.width = 0;
+        params.setMargins(dp(4), dp(4), dp(4), dp(4));
+        tile.setLayoutParams(params);
         android.widget.TextView name = tile.findViewById(R.id.tile_label);
         android.widget.ImageView icon = tile.findViewById(R.id.tile_icon);
         name.setText(label);
@@ -1760,64 +1766,125 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         return tile;
     }
 
+    /** The one-line protection status under the visits. */
+    private void renderProtectLine() {
+        View protect = findViewById(R.id.browser_protect_line);
+        if (!(protect instanceof TextView)) return;
+        try {
+            int[] counts = Blocking.today(this);
+            ((TextView) protect).setText(getString(R.string.browser_blocked,
+                    counts[0], counts[1], counts[2]));
+        } catch (Throwable tr) {
+            ((TextView) protect).setText("");
+        }
+    }
+
     private void renderBrowserHome() {
         try {
-            View shortcutsView = findViewById(R.id.browser_shortcuts);
-            if (shortcutsView instanceof com.google.android.material.chip.ChipGroup) {
-                com.google.android.material.chip.ChipGroup group =
-                        (com.google.android.material.chip.ChipGroup) shortcutsView;
-                group.removeAllViews();
-                java.util.List<BrowserStore.Entry> shortcuts = BrowserStore.shortcuts(this);
-                for (final BrowserStore.Entry entry : shortcuts) {
-                    group.addView(shortcutTile(entry.label(), entry.url, null));
-                }
-                // «إضافة»: the same shortcut action the page bar offers.
-                group.addView(shortcutTile(getString(R.string.browser_shortcut_add), null, new View.OnClickListener() {
+            BrowserStore.ensureDefaults(this);
+            renderShortcutGrid();
+            renderVisits();
+            renderProtectLine();
+        } catch (Throwable tr) {
+            Diag.log(this, "browser home failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    /** Four tiles to a row, every one the same size, with «إضافة» last. */
+    private void renderShortcutGrid() {
+        android.widget.GridLayout grid = findViewById(R.id.browser_shortcuts);
+        if (grid == null) return;
+        grid.removeAllViews();
+        java.util.List<BrowserStore.Entry> shortcuts = BrowserStore.shortcuts(this);
+        for (final BrowserStore.Entry entry : shortcuts) {
+            grid.addView(shortcutTile(entry.label(), entry.url, null));
+        }
+        grid.addView(shortcutTile(getString(R.string.browser_shortcut_add), null,
+                new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         addCurrentAsShortcut();
                     }
                 }));
-            }
+        View hint = findViewById(R.id.browser_shortcuts_empty);
+        if (hint != null) hint.setVisibility(shortcuts.isEmpty() ? View.VISIBLE : View.GONE);
+    }
 
-            View recentView = findViewById(R.id.browser_recent_list);
-            if (recentView instanceof android.widget.LinearLayout) {
-                android.widget.LinearLayout list = (android.widget.LinearLayout) recentView;
-                list.removeAllViews();
-                java.util.List<BrowserStore.Entry> recent = BrowserStore.recent(this);
-                if (recent.isEmpty()) {
-                    TextView emptyView = new TextView(this);
-                    emptyView.setText(R.string.browser_no_recent);
-                    emptyView.setTextSize(12f);
-                    list.addView(emptyView);
-                }
-                int limit = Math.min(recent.size(), 8);
-                for (int i = 0; i < limit; i++) {
-                    final BrowserStore.Entry entry = recent.get(i);
-                    TextView row = new TextView(this);
-                    row.setText(entry.label());
-                    row.setTextSize(13f);
-                    row.setPadding(0, 12, 0, 12);
-                    row.setSingleLine(true);
-                    row.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-                    row.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            loadInBrowser(entry.url);
-                        }
-                    });
-                    list.addView(row);
-                }
-            }
-
-            TextView protectLine = findViewById(R.id.browser_protect_line);
-            if (protectLine != null) {
-                int[] counts = Blocking.today(this);
-                protectLine.setText(getString(R.string.browser_blocked, counts[0], counts[1], counts[2]));
-            }
-        } catch (Throwable tr) {
-            Diag.log(this, "browser home failed: " + tr.getClass().getSimpleName());
+    /** Recent visits as cards: icon, title, domain, when, and how often. */
+    private void renderVisits() {
+        LinearLayout list = findViewById(R.id.browser_recent_list);
+        if (list == null) return;
+        list.removeAllViews();
+        java.util.List<Visits.Row> rows = Visits.collapse(BrowserStore.recent(this));
+        int cap = 10;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < Math.min(rows.size(), cap); i++) {
+            list.addView(visitCard(rows.get(i), now));
         }
+        if (rows.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.browser_visits_empty);
+            empty.setTextSize(13f);
+            empty.setTextColor(getColor(R.color.text_muted));
+            empty.setPadding(0, dp(8), 0, dp(8));
+            list.addView(empty);
+        }
+        View all = findViewById(R.id.browser_visits_all);
+        if (all != null) {
+            all.setVisibility(rows.size() > cap ? View.VISIBLE : View.GONE);
+            all.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showHistory();
+                }
+            });
+        }
+        View clear = findViewById(R.id.browser_visits_clear);
+        if (clear != null) {
+            clear.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
+            clear.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    BrowserStore.clearHistory(MainActivity.this);
+                    renderBrowserHome();
+                }
+            });
+        }
+    }
+
+    private View visitCard(final Visits.Row row, long now) {
+        View card = getLayoutInflater().inflate(R.layout.view_visit_row,
+                (android.view.ViewGroup) findViewById(R.id.browser_recent_list), false);
+        TextView title = card.findViewById(R.id.visit_title);
+        TextView meta = card.findViewById(R.id.visit_meta);
+        android.widget.ImageView icon = card.findViewById(R.id.visit_icon);
+        title.setText(row.title.isEmpty() ? row.host() : row.title);
+        StringBuilder line = new StringBuilder(row.host());
+        String ago = Visits.ago(row.at, now);
+        if (!ago.isEmpty()) line.append(" · ").append(ago);
+        String count = Visits.visits(row.count);
+        if (!count.isEmpty()) line.append(" · ").append(count);
+        meta.setText(line.toString());
+        Favicons.load(this, row.url, icon);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                loadInBrowser(row.url);
+            }
+        });
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                BrowserStore.forget(MainActivity.this, row.url);
+                renderBrowserHome();
+                return true;
+            }
+        });
+        return card;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void loadInBrowser(String url) {
