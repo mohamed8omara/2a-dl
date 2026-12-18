@@ -85,6 +85,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private boolean selecting;
     private List<QueueItem> visibleDownloads = new java.util.ArrayList<>();
     private List<QueueItem> visibleQueues = new java.util.ArrayList<>();
+    private long currentQueue = 1L;
     private int currentTab = TAB_DOWNLOADS;
 
     @Override
@@ -582,6 +583,245 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         });
     }
 
+    // ---- queues ------------------------------------------------------------
+
+    /** The queue chips and the card of the queue being looked at. */
+    private void renderQueueBar() {
+        try {
+            java.util.List<Queues> all = db.queues();
+            boolean known = false;
+            for (Queues q : all) {
+                if (q.id == currentQueue) known = true;
+            }
+            if (!known) currentQueue = all.get(0).id;
+
+            ChipGroup chips = findViewById(R.id.chips_queues);
+            if (chips != null) {
+                chips.removeAllViews();
+                for (final Queues queue : all) {
+                    Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, chips, false);
+                    chip.setId(View.generateViewId());
+                    chip.setText(queue.name + " · " + db.pendingCount(queue.id));
+                    chip.setCheckable(true);
+                    chip.setChecked(queue.id == currentQueue);
+                    chip.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            currentQueue = queue.id;
+                            reload();
+                        }
+                    });
+                    chip.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override
+                        public boolean onLongClick(View v) {
+                            queueActions(queue);
+                            return true;
+                        }
+                    });
+                    chips.addView(chip);
+                }
+                Chip add = (Chip) getLayoutInflater().inflate(R.layout.view_chip, chips, false);
+                add.setId(View.generateViewId());
+                add.setText(R.string.queue_add);
+                add.setCheckable(false);
+                add.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        newQueueDialog();
+                    }
+                });
+                chips.addView(add);
+            }
+
+            final Queues queue = db.queue(currentQueue);
+            TextView name = findViewById(R.id.queue_name);
+            TextView count = findViewById(R.id.queue_count);
+            TextView concurrency = findViewById(R.id.queue_concurrency);
+            if (name != null) name.setText(queue.name);
+            if (count != null) count.setText(getString(R.string.queue_items, db.pendingCount(queue.id)));
+            if (concurrency != null) concurrency.setText(String.valueOf(queue.concurrency));
+
+            wire(R.id.queue_minus, new Runnable() {
+                @Override
+                public void run() {
+                    queue.concurrency = Math.max(1, queue.concurrency - 1);
+                    db.updateQueue(queue);
+                    reload();
+                }
+            });
+            wire(R.id.queue_plus, new Runnable() {
+                @Override
+                public void run() {
+                    queue.concurrency = Math.min(3, queue.concurrency + 1);
+                    db.updateQueue(queue);
+                    reload();
+                }
+            });
+            MaterialButton wifi = findViewById(R.id.queue_wifi);
+            if (wifi != null) {
+                wifi.setText(queue.wifiOnly ? R.string.queue_wifi_on : R.string.queue_wifi_off);
+                wifi.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        queue.wifiOnly = !queue.wifiOnly;
+                        db.updateQueue(queue);
+                        QueueService.start(MainActivity.this);
+                        reload();
+                    }
+                });
+            }
+            MaterialButton start = findViewById(R.id.queue_start);
+            if (start != null) {
+                start.setText(queue.startsNow() ? getString(R.string.queue_now) : when(queue.startAt));
+                start.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        pickStartTime(queue);
+                    }
+                });
+            }
+            MaterialButton runNow = findViewById(R.id.queue_run_now);
+            if (runNow != null) {
+                runNow.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        queue.startAt = 0;
+                        db.updateQueue(queue);
+                        for (QueueItem item : db.pending()) {
+                            if (item.queueId == queue.id
+                                    && QueueItem.STATUS_WAITING_NETWORK.equals(item.status)) {
+                                db.setStatus(item.id, QueueItem.STATUS_QUEUED);
+                            }
+                        }
+                        QueueService.start(MainActivity.this);
+                        reload();
+                    }
+                });
+            }
+        } catch (Throwable tr) {
+            Diag.log(this, "queue bar failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
+    private void wire(int id, final Runnable action) {
+        View view = findViewById(id);
+        if (view == null) return;
+        view.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                action.run();
+            }
+        });
+    }
+
+    private String when(long ts) {
+        return new java.text.SimpleDateFormat("d MMM · HH:mm", new java.util.Locale("ar"))
+                .format(new java.util.Date(ts));
+    }
+
+    private void pickStartTime(final Queues queue) {
+        final java.util.Calendar calendar = java.util.Calendar.getInstance();
+        new android.app.TimePickerDialog(this, new android.app.TimePickerDialog.OnTimeSetListener() {
+            @Override
+            public void onTimeSet(android.widget.TimePicker view, int hour, int minute) {
+                java.util.Calendar chosen = java.util.Calendar.getInstance();
+                chosen.set(java.util.Calendar.HOUR_OF_DAY, hour);
+                chosen.set(java.util.Calendar.MINUTE, minute);
+                chosen.set(java.util.Calendar.SECOND, 0);
+                if (chosen.getTimeInMillis() <= System.currentTimeMillis()) {
+                    chosen.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                }
+                queue.startAt = chosen.getTimeInMillis();
+                db.updateQueue(queue);
+                Scheduler.ensure(MainActivity.this);
+                reload();
+            }
+        }, calendar.get(java.util.Calendar.HOUR_OF_DAY), calendar.get(java.util.Calendar.MINUTE), true).show();
+    }
+
+    private void newQueueDialog() {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint(R.string.queue_new_hint);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.queue_new)
+                .setView(input)
+                .setPositiveButton(R.string.ok, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String name = input.getText().toString().trim();
+                        if (name.isEmpty()) return;
+                        long id = db.createQueue(name);
+                        currentQueue = id;
+                        reload();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void queueActions(final Queues queue) {
+        final boolean main = queue.id == 1;
+        String[] items = main
+                ? new String[]{getString(R.string.queue_rename)}
+                : new String[]{getString(R.string.queue_rename), getString(R.string.queue_delete)};
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(queue.name)
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        if (which == 0) renameQueue(queue);
+                        else {
+                            db.deleteQueue(queue.id);
+                            if (currentQueue == queue.id) currentQueue = 1;
+                            reload();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void renameQueue(final Queues queue) {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setText(queue.name);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.queue_rename)
+                .setView(input)
+                .setPositiveButton(R.string.ok, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String name = input.getText().toString().trim();
+                        if (name.isEmpty()) return;
+                        queue.name = name;
+                        db.updateQueue(queue);
+                        reload();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void bulkMove() {
+        final java.util.List<QueueItem> items = selectedItems();
+        final java.util.List<Queues> all = db.queues();
+        exitSelection();
+        if (items.isEmpty()) return;
+        String[] labels = new String[all.size()];
+        for (int i = 0; i < all.size(); i++) labels[i] = all.get(i).name;
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.queue_move)
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        long target = all.get(which).id;
+                        for (QueueItem item : items) db.setQueue(item.id, target);
+                        currentQueue = target;
+                        selectTab(TAB_QUEUES);
+                        QueueService.start(MainActivity.this);
+                    }
+                })
+                .show();
+    }
+
     // ---- selection ---------------------------------------------------------
 
     private SelectionBar.Listener selectionListener() {
@@ -624,6 +864,11 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             @Override
             public void onPlay() {
                 bulkPlay();
+            }
+
+            @Override
+            public void onMove() {
+                bulkMove();
             }
         };
     }
@@ -827,11 +1072,15 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         }
 
         if (queues) {
-            List<QueueItem> pending = db.pending();
+            List<QueueItem> pending = new java.util.ArrayList<>();
+            for (QueueItem item : db.pending()) {
+                if (item.queueId == currentQueue) pending.add(item);
+            }
             if (tvQueuesCount != null) {
                 tvQueuesCount.setText(getString(R.string.queues_count, pending.size()));
             }
             visibleQueues = pending;
+            renderQueueBar();
             if (queuesList != null) {
                 queueAdapter.submitGrouped(groupSections(pending));
             }

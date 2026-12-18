@@ -13,7 +13,8 @@ import java.util.List;
 public class QueueDb extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "queue.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
+    static final String QUEUES = "queues";
     private static final String TABLE = "queue";
 
     public QueueDb(Context context) {
@@ -43,7 +44,9 @@ public class QueueDb extends SQLiteOpenHelper {
                 + "media_url TEXT,"
                 + "scheduled_at INTEGER DEFAULT 0,"
                 + "created_at INTEGER,"
-                + "finished_at INTEGER)");
+                + "finished_at INTEGER,"
+                + "queue_id INTEGER DEFAULT 1)");
+        createQueues(db);
     }
 
     @Override
@@ -60,11 +63,44 @@ public class QueueDb extends SQLiteOpenHelper {
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN media_url TEXT");
         }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN queue_id INTEGER DEFAULT 1");
+            createQueues(db);
+        }
+    }
+
+    /** The queues themselves: name, how many run at once, whether Wi-Fi only, and when it starts. */
+    private static void createQueues(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + QUEUES + " ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "name TEXT,"
+                + "concurrency INTEGER DEFAULT 1,"
+                + "wifi_only INTEGER DEFAULT 0,"
+                + "start_at INTEGER DEFAULT 0,"
+                + "position INTEGER DEFAULT 0)");
+        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + QUEUES, null);
+        int count = 0;
+        try {
+            if (c.moveToFirst()) count = c.getInt(0);
+        } finally {
+            c.close();
+        }
+        if (count == 0) {
+            ContentValues v = new ContentValues();
+            v.put("id", 1);
+            v.put("name", "الطابور الرئيسي");
+            v.put("concurrency", 1);
+            v.put("wifi_only", 0);
+            v.put("start_at", 0);
+            v.put("position", 0);
+            db.insert(QUEUES, null, v);
+        }
     }
 
     public long insert(QueueItem item) {
         ContentValues v = new ContentValues();
         v.put("url", item.url);
+        v.put("queue_id", item.queueId <= 0 ? 1 : item.queueId);
         v.put("title", item.title);
         v.put("kind", item.kind);
         v.put("quality", item.quality);
@@ -181,6 +217,102 @@ public class QueueDb extends SQLiteOpenHelper {
         return null;
     }
 
+    /** The oldest due item of one queue. */
+    public QueueItem nextDue(long now, long queueId) {
+        Cursor c = getReadableDatabase().query(TABLE, null,
+                "status=? AND (scheduled_at IS NULL OR scheduled_at<=?) AND queue_id=?",
+                new String[]{QueueItem.STATUS_QUEUED, String.valueOf(now), String.valueOf(queueId)},
+                null, null, "id ASC", "1");
+        try {
+            if (c.moveToFirst()) return read(c);
+        } finally {
+            c.close();
+        }
+        return null;
+    }
+
+    public List<Queues> queues() {
+        List<Queues> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().query(QUEUES, null, null, null, null, null,
+                "position ASC, id ASC");
+        try {
+            while (c.moveToNext()) {
+                Queues q = new Queues();
+                q.id = c.getLong(c.getColumnIndexOrThrow("id"));
+                q.name = safe(c, "name");
+                q.concurrency = Math.max(1, Math.min(c.getInt(c.getColumnIndexOrThrow("concurrency")), 3));
+                q.wifiOnly = c.getInt(c.getColumnIndexOrThrow("wifi_only")) == 1;
+                q.startAt = c.getLong(c.getColumnIndexOrThrow("start_at"));
+                q.position = c.getInt(c.getColumnIndexOrThrow("position"));
+                out.add(q);
+            }
+        } finally {
+            c.close();
+        }
+        if (out.isEmpty()) {
+            Queues main = new Queues();
+            main.id = 1;
+            main.name = "الطابور الرئيسي";
+            out.add(main);
+        }
+        return out;
+    }
+
+    public Queues queue(long id) {
+        for (Queues q : queues()) {
+            if (q.id == id) return q;
+        }
+        return queues().get(0);
+    }
+
+    public long createQueue(String name) {
+        ContentValues v = new ContentValues();
+        v.put("name", name);
+        v.put("concurrency", 1);
+        v.put("wifi_only", 0);
+        v.put("start_at", 0);
+        v.put("position", queues().size());
+        return getWritableDatabase().insert(QUEUES, null, v);
+    }
+
+    public void updateQueue(Queues queue) {
+        ContentValues v = new ContentValues();
+        v.put("name", queue.name);
+        v.put("concurrency", Math.max(1, Math.min(queue.concurrency, 3)));
+        v.put("wifi_only", queue.wifiOnly ? 1 : 0);
+        v.put("start_at", queue.startAt);
+        getWritableDatabase().update(QUEUES, v, "id=?", new String[]{String.valueOf(queue.id)});
+    }
+
+    /** Deleting a queue moves whatever is still in it to the main queue; nothing is lost. */
+    public void deleteQueue(long id) {
+        if (id == 1) return;
+        ContentValues v = new ContentValues();
+        v.put("queue_id", 1);
+        getWritableDatabase().update(TABLE, v, "queue_id=?", new String[]{String.valueOf(id)});
+        getWritableDatabase().delete(QUEUES, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void setQueue(long itemId, long queueId) {
+        ContentValues v = new ContentValues();
+        v.put("queue_id", queueId);
+        getWritableDatabase().update(TABLE, v, "id=?", new String[]{String.valueOf(itemId)});
+    }
+
+    public int pendingCount(long queueId) {
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COUNT(*) FROM " + TABLE + " WHERE queue_id=? AND status IN (?,?,?,?,?)",
+                new String[]{String.valueOf(queueId), QueueItem.STATUS_ACTIVE, QueueItem.STATUS_QUEUED,
+                        QueueItem.STATUS_PAUSED, QueueItem.STATUS_INTERRUPTED,
+                        QueueItem.STATUS_WAITING_NETWORK});
+        try {
+            if (c.moveToFirst()) return c.getInt(0);
+        } finally {
+            c.close();
+        }
+        return 0;
+    }
+
     /** When the next queued item becomes due, or 0 when nothing is scheduled ahead. */
     public long nextScheduledAt(long now) {
         Cursor c = getReadableDatabase().rawQuery(
@@ -253,12 +385,19 @@ public class QueueDb extends SQLiteOpenHelper {
     }
 
     /** «واي فاي بس»: everything due is held, visibly, instead of starting on mobile data. */
-    public int markWaitingNetwork() {
+    public int markWaitingNetwork(long queueId) {
         ContentValues v = new ContentValues();
         v.put("status", QueueItem.STATUS_WAITING_NETWORK);
         return getWritableDatabase().update(TABLE, v,
-                "status=? AND scheduled_at<=?",
-                new String[]{QueueItem.STATUS_QUEUED, String.valueOf(System.currentTimeMillis())});
+                "status=? AND scheduled_at<=? AND queue_id=?",
+                new String[]{QueueItem.STATUS_QUEUED, String.valueOf(System.currentTimeMillis()),
+                        String.valueOf(queueId)});
+    }
+
+    public int markWaitingNetwork() {
+        int total = 0;
+        for (Queues q : queues()) total += markWaitingNetwork(q.id);
+        return total;
     }
 
     /** Wi-Fi is back: the held items rejoin the queue. */
@@ -311,6 +450,8 @@ public class QueueDb extends SQLiteOpenHelper {
         item.scheduledAt = scheduledIndex < 0 || c.isNull(scheduledIndex) ? 0L : c.getLong(scheduledIndex);
         item.createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"));
         item.finishedAt = c.getLong(c.getColumnIndexOrThrow("finished_at"));
+        int queueIndex = c.getColumnIndex("queue_id");
+        item.queueId = queueIndex < 0 || c.isNull(queueIndex) ? 1L : c.getLong(queueIndex);
         return item;
     }
 

@@ -25,34 +25,56 @@ public final class Favicons {
     private Favicons() {
     }
 
-    /** Loads the icon into the view, or leaves the placeholder when the site has none. */
+    /** Loads the icon into the view; when the site has none the globe stays in place. */
     public static void load(final Context context, final String url, final ImageView view) {
         if (view == null || url == null) return;
         String host = Cookies.hostOf(url);
-        if (host == null) return;
+        if (host == null) {
+            placeholder(view);
+            return;
+        }
         Bitmap cached = CACHE.get(host);
         if (cached != null) {
             view.setImageBitmap(cached);
             return;
         }
+        placeholder(view);
         view.setTag(host);
         POOL.execute(new Runnable() {
             @Override
             public void run() {
-                final Bitmap bitmap = fetch(context, url, host);
-                if (bitmap == null) return;
-                CACHE.put(host, bitmap);
+                Bitmap bitmap = fetch(url, host);
+                if (bitmap == null) {
+                    // One more try before settling: a slow host should not leave an empty tile.
+                    try {
+                        Thread.sleep(600);
+                    } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
+                    }
+                    bitmap = fetch(url, host);
+                }
+                final Bitmap result = bitmap;
+                if (result != null) CACHE.put(host, result);
                 MAIN.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (host.equals(view.getTag())) view.setImageBitmap(bitmap);
+                        if (!host.equals(view.getTag())) return;
+                        if (result != null) view.setImageBitmap(result);
+                        else placeholder(view);
                     }
                 });
             }
         });
     }
 
-    private static Bitmap fetch(Context context, String url, String host) {
+    /** The globe every tile starts from, and the one it settles on when a site has no icon. */
+    public static void placeholder(ImageView view) {
+        view.setImageResource(R.drawable.ic_nav_browse);
+        view.setImageTintList(android.content.res.ColorStateList.valueOf(
+                view.getContext().getColor(R.color.text_muted)));
+    }
+
+    private static Bitmap fetch(String url, String host) {
         try {
             String scheme = url.startsWith("http://") ? "http" : "https";
             URL icon = new URL(scheme + "://" + host + "/favicon.ico");

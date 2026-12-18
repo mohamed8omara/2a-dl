@@ -40,6 +40,8 @@ public class QueueItem {
     public long scheduledAt = 0L;
     public long createdAt = 0L;
     public long finishedAt = 0L;
+    /** Which queue the item belongs to; 1 is the main queue. */
+    public long queueId = 1L;
 
     /** True when the stored title is only a stand-in for the real video title. */
     public boolean needsRealTitle() {

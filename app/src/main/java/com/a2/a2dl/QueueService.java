@@ -41,13 +41,15 @@ public class QueueService extends Service {
         final long id;
         final String title;
         volatile String process;
+        final long queueId;
         volatile int percent = -1;
         volatile String speed = "";
         volatile String eta = "";
 
-        Run(long id, String title) {
+        Run(long id, String title, long queueId) {
             this.id = id;
             this.title = title;
+            this.queueId = queueId;
         }
     }
 
@@ -141,20 +143,24 @@ public class QueueService extends Service {
             public void run() {
                 try {
                     while (true) {
-                        if (!NetRules.allowed(QueueService.this)) {
-                            // «واي فاي بس»: hold everything due, visibly, instead of starting on data.
-                            int held = db.markWaitingNetwork();
-                            if (held > 0) {
-                                Diag.log(QueueService.this, "queue: holding " + held + " for Wi-Fi");
-                                QueueBus.notifyChanged();
+                        long now = System.currentTimeMillis();
+                        for (Queues queue : db.queues()) {
+                            // A queue with a start time waits for it, and nothing starts early.
+                            if (!queue.startsNow()) continue;
+                            if (queue.wifiOnly && !NetRules.onWifi(QueueService.this)) {
+                                int held = db.markWaitingNetwork(queue.id);
+                                if (held > 0) {
+                                    Diag.log(QueueService.this,
+                                            "queue: holding " + held + " for Wi-Fi in #" + queue.id);
+                                    QueueBus.notifyChanged();
+                                }
+                                continue;
                             }
-                            break;
-                        }
-                        int limit = Math.max(1, Concurrency.get(QueueService.this));
-                        while (runs.size() < limit) {
-                            QueueItem next = db.nextDue(System.currentTimeMillis());
-                            if (next == null) break;
-                            startItem(next);
+                            while (runningIn(queue.id) < Math.max(1, queue.concurrency)) {
+                                QueueItem next = db.nextDue(now, queue.id);
+                                if (next == null) break;
+                                startItem(next);
+                            }
                         }
                         if (runs.isEmpty()) break;
                         try {
@@ -176,9 +182,17 @@ public class QueueService extends Service {
         dispatcher.start();
     }
 
+    private int runningIn(long queueId) {
+        int count = 0;
+        for (Run run : runs.values()) {
+            if (run.queueId == queueId) count++;
+        }
+        return count;
+    }
+
     private void startItem(final QueueItem item) {
         String title = item.title == null || item.title.isEmpty() ? item.url : item.title;
-        final Run run = new Run(item.id, title);
+        final Run run = new Run(item.id, title, item.queueId <= 0 ? 1 : item.queueId);
         runs.put(item.id, run);
         db.setStatus(item.id, QueueItem.STATUS_ACTIVE);
         QueueBus.notifyChanged();

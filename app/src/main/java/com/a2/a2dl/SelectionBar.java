@@ -31,6 +31,8 @@ public class SelectionBar extends LinearLayout {
         void onOpen();
 
         void onPlay();
+
+        void onMove();
     }
 
     private TextView count;
@@ -41,6 +43,7 @@ public class SelectionBar extends LinearLayout {
     private MaterialButton delete;
     private MaterialButton open;
     private MaterialButton play;
+    private MaterialButton move;
     private Listener listener;
 
     public SelectionBar(Context context, AttributeSet attrs) {
@@ -55,6 +58,13 @@ public class SelectionBar extends LinearLayout {
         delete = findViewById(R.id.sel_delete);
         open = findViewById(R.id.sel_open);
         play = findViewById(R.id.sel_play);
+        move = findViewById(R.id.sel_move);
+        move.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (listener != null) listener.onMove();
+            }
+        });
         open.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -123,5 +133,6 @@ public class SelectionBar extends LinearLayout {
         delete.setVisibility(canDelete ? VISIBLE : GONE);
         open.setVisibility(canOpen ? VISIBLE : GONE);
         play.setVisibility(canPlay ? VISIBLE : GONE);
+        move.setVisibility(canDelete ? VISIBLE : GONE);
     }
 }
