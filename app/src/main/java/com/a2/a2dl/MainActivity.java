@@ -1610,6 +1610,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                     if (browserAddress != null && url != null) browserAddress.setText(url);
                     if (url != null) {
                         BrowserStore.visited(MainActivity.this, view.getTitle(), url);
+                        Tabs.updateActive(MainActivity.this, url, view.getTitle());
+                        renderTabCount();
                     }
                     showBrowserHome(false);
                     renderBrowserHome();
@@ -1622,6 +1624,10 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                     super.onReceivedTitle(view, title);
                     if (browserAddress != null && view.getUrl() != null) {
                         browserAddress.setText(view.getUrl());
+                    }
+                    if (view.getUrl() != null && title != null && !title.trim().isEmpty()) {
+                        Tabs.updateActive(MainActivity.this, view.getUrl(), title);
+                        renderTabCount();
                     }
                 }
             });
