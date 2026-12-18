@@ -155,6 +155,11 @@
     <string name="detail_media_copied">لينك الميديا اتنسخ</string>
     <string name="detail_location">مكان الحفظ</string>
     <string name="detail_created">أضيف في</string>
+    <string name="browser_shortcut_add">إضافة</string>
+    <string name="section_look">الشكل</string>
+    <string name="section_download">التحميل</string>
+    <string name="section_browser">المتصفح</string>
+    <string name="section_about">حول 2A DL</string>
     <string name="playlist_title">لينك قائمة تشغيل</string>
     <string name="playlist_message">اللينك ده قائمة مش فيديو واحد. تحب تنزّل إيه؟</string>
     <string name="playlist_all">القائمة كلها</string>

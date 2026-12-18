@@ -291,6 +291,15 @@
                             android:paddingBottom="12dp"
                             android:text="@string/nav_settings" />
 
+                        <TextView
+                            style="@style/Text.Section"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:layout_marginBottom="6dp"
+                            android:paddingStart="4dp"
+                            android:text="@string/section_look" />
+
                         <com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -322,6 +331,14 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
+                        <TextView
+                            style="@style/Text.Section"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:layout_marginBottom="6dp"
+                            android:paddingStart="4dp"
+                            android:text="@string/section_download" />
                         <com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -473,7 +490,15 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
-                        <com.google.android.material.card.MaterialCardView
+                                                <TextView
+                            style="@style/Text.Section"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:layout_marginBottom="6dp"
+                            android:paddingStart="4dp"
+                            android:text="@string/section_about" />
+<com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
@@ -590,7 +615,15 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
-                        <com.google.android.material.card.MaterialCardView
+                                                <TextView
+                            style="@style/Text.Section"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:layout_marginBottom="6dp"
+                            android:paddingStart="4dp"
+                            android:text="@string/section_browser" />
+<com.google.android.material.card.MaterialCardView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"

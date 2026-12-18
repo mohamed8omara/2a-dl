@@ -1359,6 +1359,38 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         renderBrowserHome();
     }
 
+    /** One tile on the browse home: the site's icon over its name, or the add tile. */
+    private View shortcutTile(String label, final String url, View.OnClickListener action) {
+        View tile = getLayoutInflater().inflate(R.layout.view_shortcut_tile,
+                (android.view.ViewGroup) findViewById(R.id.browser_shortcuts), false);
+        android.widget.TextView name = tile.findViewById(R.id.tile_label);
+        android.widget.ImageView icon = tile.findViewById(R.id.tile_icon);
+        name.setText(label);
+        if (url == null) {
+            icon.setImageResource(R.drawable.ic_plus);
+            icon.setImageTintList(android.content.res.ColorStateList.valueOf(
+                    getColor(R.color.brand)));
+            tile.setOnClickListener(action);
+            return tile;
+        }
+        Favicons.load(this, url, icon);
+        tile.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                loadInBrowser(url);
+            }
+        });
+        tile.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                BrowserStore.removeShortcut(MainActivity.this, url);
+                renderBrowserHome();
+                return true;
+            }
+        });
+        return tile;
+    }
+
     private void renderBrowserHome() {
         try {
             View shortcutsView = findViewById(R.id.browser_shortcuts);
@@ -1368,28 +1400,15 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 group.removeAllViews();
                 java.util.List<BrowserStore.Entry> shortcuts = BrowserStore.shortcuts(this);
                 for (final BrowserStore.Entry entry : shortcuts) {
-                    com.google.android.material.chip.Chip chip =
-                            (com.google.android.material.chip.Chip)
-                                    getLayoutInflater().inflate(R.layout.view_chip, group, false);
-                    chip.setId(View.generateViewId());
-                    chip.setText(entry.label());
-                    chip.setCheckable(false);
-                    chip.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            loadInBrowser(entry.url);
-                        }
-                    });
-                    chip.setOnLongClickListener(new View.OnLongClickListener() {
-                        @Override
-                        public boolean onLongClick(View v) {
-                            BrowserStore.removeShortcut(MainActivity.this, entry.url);
-                            renderBrowserHome();
-                            return true;
-                        }
-                    });
-                    group.addView(chip);
+                    group.addView(shortcutTile(entry.label(), entry.url, null));
                 }
+                // «إضافة»: the same shortcut action the page bar offers.
+                group.addView(shortcutTile(getString(R.string.browser_shortcut_add), null, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        addCurrentAsShortcut();
+                    }
+                }));
             }
 
             View recentView = findViewById(R.id.browser_recent_list);
