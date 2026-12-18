@@ -1,6 +1,7 @@
 package com.a2.a2dl;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
@@ -137,6 +138,16 @@ public class ScreenshotTest {
         ActivityController<ItemDetailActivity> controller =
                 Robolectric.buildActivity(ItemDetailActivity.class, intent).setup();
         capture(controller.get(), "07-detail.png");
+    }
+
+    @Test
+    public void captureFormatSheet() throws Exception {
+        android.content.Intent intent = new android.content.Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        ActivityController<FormatSheetActivity> controller =
+                Robolectric.buildActivity(FormatSheetActivity.class, intent).setup();
+        capture(controller.get(), "08-format-sheet.png");
     }
 
     @Test
