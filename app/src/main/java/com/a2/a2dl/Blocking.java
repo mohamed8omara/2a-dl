@@ -37,6 +37,7 @@ public final class Blocking {
     private static final String KEY_ADS = "protect_ads";
     private static final String KEY_TRACKERS = "protect_trackers";
     private static final String KEY_MALWARE = "protect_malware";
+    private static final String KEY_UPDATED = "lists_updated_at";
 
     private static long[] adsBlocked;
     private static long[] adsKept;
@@ -77,6 +78,74 @@ public final class Blocking {
         if (listed(trackersBlocked, trackersKept, rawHost)) return Kind.TRACKERS;
         if (listed(adsBlocked, adsKept, rawHost)) return Kind.ADS;
         return null;
+    }
+
+    /** How many hosts are loaded for a list right now. */
+    public static int entries(Context context, Kind kind) {
+        load(context);
+        long[] blocked;
+        switch (kind) {
+            case TRACKERS: blocked = trackersBlocked; break;
+            case MALWARE: blocked = malwareBlocked; break;
+            default: blocked = adsBlocked; break;
+        }
+        return blocked == null ? 0 : blocked.length;
+    }
+
+    /** When the lists were last replaced from the network, or 0 when they are still the bundled ones. */
+    public static long lastUpdate(Context context) {
+        return prefs(context).getLong(KEY_UPDATED, 0L);
+    }
+
+    /**
+     * Replaces one list with a downloaded copy and keeps it across restarts. The bundled file
+     * stays untouched underneath, so a bad download can always be undone by clearing it.
+     */
+    public static synchronized void setDownloaded(Context context, Kind kind,
+                                                  BlockLists.Parsed parsed) throws Exception {
+        if (parsed == null || parsed.blocked.isEmpty()) {
+            throw new IllegalArgumentException("empty list");
+        }
+        java.io.File dir = new java.io.File(context.getFilesDir(), "blocklists");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("no dir");
+        java.io.File target = new java.io.File(dir, FILES[index(kind)] + ".gz");
+        java.io.File temp = new java.io.File(dir, FILES[index(kind)] + ".tmp");
+        java.io.Writer writer = new java.io.BufferedWriter(new java.io.OutputStreamWriter(
+                new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(temp)), "UTF-8"));
+        try {
+            for (String host : parsed.blocked) writer.write(host + "\n");
+            for (String host : parsed.kept) writer.write("@@" + host + "\n");
+        } finally {
+            writer.close();
+        }
+        if (!temp.renameTo(target)) throw new java.io.IOException("rename failed");
+        loaded = false;
+        Diag.log(context, "list " + kind + " replaced: " + parsed.blocked.size() + " hosts");
+    }
+
+    /** Called once all three lists landed, so the UI can show the date of the copy. */
+    public static void stampUpdate(Context context, long when) {
+        prefs(context).edit().putLong(KEY_UPDATED, when).apply();
+    }
+
+    /** Drops the downloaded copies and goes back to the lists shipped in the APK. */
+    public static synchronized void useBundled(Context context) {
+        java.io.File dir = new java.io.File(context.getFilesDir(), "blocklists");
+        for (String name : FILES) {
+            java.io.File file = new java.io.File(dir, name + ".gz");
+            if (file.exists()) file.delete();
+        }
+        prefs(context).edit().remove(KEY_UPDATED).apply();
+        loaded = false;
+        Diag.log(context, "lists: back to the bundled copy");
+    }
+
+    private static int index(Kind kind) {
+        switch (kind) {
+            case TRACKERS: return 1;
+            case MALWARE: return 2;
+            default: return 0;
+        }
     }
 
     /** True when this site has its own protection switched off. */
@@ -172,7 +241,11 @@ public final class Blocking {
     private static long[][] read(Context context, String name) throws Exception {
         List<Long> blocked = new ArrayList<>();
         List<Long> kept = new ArrayList<>();
-        InputStream raw = context.getAssets().open("blocklists/" + name);
+        java.io.File downloaded = new java.io.File(
+                new java.io.File(context.getFilesDir(), "blocklists"), name + ".gz");
+        InputStream raw = downloaded.isFile()
+                ? new java.io.FileInputStream(downloaded)
+                : context.getAssets().open("blocklists/" + name);
         BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new GZIPInputStream(raw), "UTF-8"));
         try {
