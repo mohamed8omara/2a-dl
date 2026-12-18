@@ -15,6 +15,8 @@ public class QueueItem {
     public static final String STATUS_DONE = "done";
     public static final String STATUS_ERROR = "error";
     public static final String STATUS_CANCELED = "canceled";
+    /** Held by the «واي فاي بس» rule: nothing is wrong with it, it is waiting for Wi-Fi. */
+    public static final String STATUS_WAITING_NETWORK = "waiting_network";
 
     public long id;
     public String url = "";

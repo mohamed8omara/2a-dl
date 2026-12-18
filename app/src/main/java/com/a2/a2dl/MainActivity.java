@@ -360,6 +360,8 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         setupConnections();
         setupLimits();
         setupTheme();
+        setupWifiOnly();
+        setupConcurrency();
         // Re-arm the alarm for anything scheduled while the app was closed or the phone restarted.
         Scheduler.ensure(this);
         resumeInterrupted();
@@ -427,6 +429,53 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                 public void onClick(View v) {
                     Connections.set(MainActivity.this, choice);
                     Diag.log(MainActivity.this, "connections=" + choice);
+                }
+            });
+            group.addView(chip);
+        }
+    }
+
+    private void setupWifiOnly() {
+        ChipGroup group = findViewById(R.id.chips_wifi_only);
+        if (group == null) return;
+        group.removeAllViews();
+        boolean current = NetRules.wifiOnly(this);
+        for (final boolean on : new boolean[]{false, true}) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setText(on ? R.string.wifi_only_on : R.string.wifi_only_off);
+            chip.setCheckable(true);
+            chip.setChecked(on == current);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (NetRules.wifiOnly(MainActivity.this) == on) return;
+                    NetRules.setWifiOnly(MainActivity.this, on);
+                    Diag.log(MainActivity.this, "wifi_only=" + on);
+                    if (!on) QueueService.start(MainActivity.this);
+                }
+            });
+            group.addView(chip);
+        }
+    }
+
+    private void setupConcurrency() {
+        ChipGroup group = findViewById(R.id.chips_concurrency);
+        if (group == null) return;
+        group.removeAllViews();
+        int current = Concurrency.get(this);
+        for (final int value : Concurrency.CHOICES) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.view_chip, group, false);
+            chip.setId(View.generateViewId());
+            chip.setText(Concurrency.label(this, value));
+            chip.setCheckable(true);
+            chip.setChecked(value == current);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Concurrency.set(MainActivity.this, value);
+                    Diag.log(MainActivity.this, "concurrent=" + value);
+                    QueueService.start(MainActivity.this);
                 }
             });
             group.addView(chip);
@@ -1693,6 +1742,10 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
     /** Saves this site's cookies (unless private) and opens the download sheet for a link. */
     private void sendLinkToDownload(String url) {
+        sendLinkToDownload(url, false);
+    }
+
+    private void sendLinkToDownload(String url, boolean skipPlaylistOffer) {
         if (url == null || url.trim().isEmpty()) {
             Toast.makeText(this, R.string.browser_need_page, Toast.LENGTH_SHORT).show();
             return;
@@ -1712,7 +1765,115 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         } catch (Throwable tr) {
             Diag.log(this, "browser cookies failed: " + tr.getClass().getSimpleName());
         }
+        if (!skipPlaylistOffer && Playlists.isPlaylist(url)) {
+            offerPlaylist(url);
+            return;
+        }
         FormatSheetActivity.open(this, url);
+    }
+
+    /** A playlist link: the whole list, a pick from it, or just the one video. */
+    private void offerPlaylist(final String url) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.playlist_title)
+                .setMessage(R.string.playlist_message)
+                .setPositiveButton(R.string.playlist_all, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        probePlaylist(url, true);
+                    }
+                })
+                .setNeutralButton(R.string.playlist_pick, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        probePlaylist(url, false);
+                    }
+                })
+                .setNegativeButton(R.string.playlist_single, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        sendLinkToDownload(url, true);
+                    }
+                })
+                .show();
+    }
+
+    private void probePlaylist(final String url, final boolean all) {
+        Toast.makeText(this, R.string.playlist_reading, Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                java.util.List<QueueItem> found = null;
+                String failure = null;
+                try {
+                    Engine.awaitReady(240);
+                    found = Engine.playlistEntries(MainActivity.this, url);
+                } catch (Throwable tr) {
+                    failure = tr.getClass().getSimpleName();
+                    Diag.log(MainActivity.this, "playlist read failed: " + failure);
+                }
+                final java.util.List<QueueItem> entries = found;
+                final String error = failure;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (entries == null || entries.isEmpty()) {
+                            Toast.makeText(MainActivity.this,
+                                    error == null ? R.string.playlist_empty : R.string.playlist_failed,
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        if (all) enqueuePlaylist(entries);
+                        else showPlaylistPicker(entries);
+                    }
+                });
+            }
+        }, "a2dl-playlist").start();
+    }
+
+    private void showPlaylistPicker(final java.util.List<QueueItem> entries) {
+        final String[] labels = new String[entries.size()];
+        for (int i = 0; i < entries.size(); i++) {
+            QueueItem item = entries.get(i);
+            labels[i] = item.title == null || item.title.isEmpty() ? item.url : item.title;
+        }
+        final boolean[] chosen = new boolean[entries.size()];
+        java.util.Arrays.fill(chosen, true);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.playlist_count, entries.size()))
+                .setMultiChoiceItems(labels, chosen, new android.content.DialogInterface.OnMultiChoiceClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which, boolean isChecked) {
+                        chosen[which] = isChecked;
+                    }
+                })
+                .setPositiveButton(R.string.playlist_download, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        java.util.List<QueueItem> picked = new java.util.ArrayList<>();
+                        for (int i = 0; i < entries.size(); i++) {
+                            if (chosen[i]) picked.add(entries.get(i));
+                        }
+                        if (picked.isEmpty()) return;
+                        enqueuePlaylist(picked);
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void enqueuePlaylist(java.util.List<QueueItem> items) {
+        int added = 0;
+        for (QueueItem item : items) {
+            try {
+                QueueService.enqueue(this, item);
+                added++;
+            } catch (Throwable tr) {
+                Diag.log(this, "playlist enqueue failed: " + tr.getClass().getSimpleName());
+            }
+        }
+        Toast.makeText(this, getString(R.string.playlist_added, added), Toast.LENGTH_SHORT).show();
+        selectTab(TAB_QUEUES);
     }
 
     private void downloadCurrentPage() {

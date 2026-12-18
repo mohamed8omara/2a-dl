@@ -522,7 +522,30 @@ public class FormatSheetActivity extends AppCompatActivity {
         return String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0);
     }
 
+    private boolean playlistConfirmed;
+
     private void enqueue() {
+        if (!playlistConfirmed && Playlists.isPlaylist(link)) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.playlist_title)
+                    .setMessage(R.string.playlist_message)
+                    .setPositiveButton(R.string.playlist_all, new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            playlistConfirmed = true;
+                            enqueuePlaylistAll();
+                        }
+                    })
+                    .setNegativeButton(R.string.playlist_single, new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            playlistConfirmed = true;
+                            enqueue();
+                        }
+                    })
+                    .show();
+            return;
+        }
         QueueItem item = new QueueItem();
         item.url = link;
         item.kind = kind;
@@ -541,5 +564,55 @@ public class FormatSheetActivity extends AppCompatActivity {
         Diag.log(this, "queued " + Diag.link(item.url) + " as " + item.label);
         Toast.makeText(this, R.string.in_queue, Toast.LENGTH_SHORT).show();
         finish();
+    }
+
+    /** The whole playlist, every video with the format chosen in this sheet. */
+    private void enqueuePlaylistAll() {
+        Toast.makeText(this, R.string.playlist_reading, Toast.LENGTH_SHORT).show();
+        final String quality = selected(chipsQuality, "best");
+        final String container = selected(chipsContainer,
+                FormatSelector.KIND_AUDIO.equals(kind) ? FormatSelector.AUDIO_KEEP : "auto");
+        final String codec = FormatSelector.KIND_AUDIO.equals(kind)
+                ? "auto" : selected(chipsCodec, "auto");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                java.util.List<QueueItem> entries = null;
+                String failure = null;
+                try {
+                    Engine.awaitReady(240);
+                    entries = Engine.playlistEntries(FormatSheetActivity.this, link);
+                } catch (Throwable tr) {
+                    failure = tr.getClass().getSimpleName();
+                    Diag.log(FormatSheetActivity.this, "playlist read failed: " + failure);
+                }
+                final java.util.List<QueueItem> found = entries;
+                final String error = failure;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (found == null || found.isEmpty()) {
+                            Toast.makeText(FormatSheetActivity.this,
+                                    error == null ? R.string.playlist_empty : R.string.playlist_failed,
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        for (QueueItem item : found) {
+                            item.kind = kind;
+                            item.quality = quality;
+                            item.container = container;
+                            item.codec = codec;
+                            item.label = FormatSelector.label(kind, container, quality, codec);
+                            QueueService.enqueue(FormatSheetActivity.this, item);
+                        }
+                        Diag.log(FormatSheetActivity.this, "playlist queued: " + found.size());
+                        Toast.makeText(FormatSheetActivity.this,
+                                getString(R.string.playlist_added, found.size()),
+                                Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
+                });
+            }
+        }, "a2dl-playlist").start();
     }
 }

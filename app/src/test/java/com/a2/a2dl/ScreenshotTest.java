@@ -81,6 +81,14 @@ public class ScreenshotTest {
         scheduled.createdAt = now - 120000;
         db.insert(scheduled);
 
+        QueueItem heldForWifi = new QueueItem();
+        heldForWifi.url = "https://example.com/playlist-video.mp4";
+        heldForWifi.title = "دورة الأردوينو — الدرس الرابع";
+        heldForWifi.label = "1080p · mp4";
+        heldForWifi.status = QueueItem.STATUS_WAITING_NETWORK;
+        heldForWifi.createdAt = now - 30000;
+        db.insert(heldForWifi);
+
         QueueItem done = new QueueItem();
         done.url = "https://example.com/wedding.mp4";
         done.title = "Wedding highlights — final cut";

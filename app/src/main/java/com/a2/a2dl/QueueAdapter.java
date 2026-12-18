@@ -242,7 +242,8 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 } else {
                     secondary.setVisibility(View.GONE);
                 }
-            } else if (QueueItem.STATUS_QUEUED.equals(item.status)) {
+            } else if (QueueItem.STATUS_QUEUED.equals(item.status)
+                    || QueueItem.STATUS_WAITING_NETWORK.equals(item.status)) {
                 primary.setVisibility(View.GONE);
                 secondary.setVisibility(View.VISIBLE);
                 secondary.setText(R.string.action_cancel);
@@ -291,6 +292,8 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                 color = R.color.warn;
             } else if (QueueItem.STATUS_QUEUED.equals(value)) {
                 color = R.color.text_muted;
+            } else if (QueueItem.STATUS_WAITING_NETWORK.equals(value)) {
+                color = R.color.warn;
             }
             return view.getContext().getColor(color);
         }
@@ -344,6 +347,7 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             if (QueueItem.STATUS_DONE.equals(status)) return R.string.status_done;
             if (QueueItem.STATUS_ERROR.equals(status)) return R.string.status_error;
             if (QueueItem.STATUS_CANCELED.equals(status)) return R.string.status_canceled;
+            if (QueueItem.STATUS_WAITING_NETWORK.equals(status)) return R.string.status_waiting_network;
             return R.string.status_queued;
         }
     }

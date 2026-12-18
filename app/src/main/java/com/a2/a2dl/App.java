@@ -28,10 +28,39 @@ public class App extends Application {
             Diag.log(this, "notification channel failed: " + tr.getClass().getSimpleName());
         }
         try {
+            watchNetwork();
+        } catch (Throwable tr) {
+            Diag.log(this, "network watch failed: " + tr.getClass().getSimpleName());
+        }
+        try {
             Engine.start(this);
         } catch (Throwable tr) {
             CrashLog.write(this, "engine start", tr);
         }
+    }
+
+    /** «واي فاي بس»: as soon as a network is back, anything held for Wi-Fi rejoins the queue. */
+    private void watchNetwork() {
+        final android.net.ConnectivityManager cm =
+                (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        cm.registerDefaultNetworkCallback(new android.net.ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(android.net.Network network) {
+                try {
+                    if (!NetRules.wifiOnly(App.this) || !NetRules.onWifi(App.this)) return;
+                    QueueDb db = new QueueDb(App.this);
+                    int back = db.requeueWaitingNetwork();
+                    if (back > 0) {
+                        Diag.log(App.this, "network: " + back + " items back from Wi-Fi wait");
+                        QueueBus.notifyChanged();
+                        QueueService.start(App.this);
+                    }
+                } catch (Throwable tr) {
+                    Diag.log(App.this, "network resume failed: " + tr.getClass().getSimpleName());
+                }
+            }
+        });
     }
 
     private void installCrashHandler() {

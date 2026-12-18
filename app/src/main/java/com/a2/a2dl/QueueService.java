@@ -15,14 +15,15 @@ import com.yausername.youtubedl_android.YoutubeDL;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Runs the download queue one item at a time and keeps the notification in sync.
+ * Runs the download queue, up to the number of downloads the user allows at once, and keeps one
+ * summary notification in sync.
  *
- * <p>The queue states and the "one active item, the rest wait" model follow YTDLnis
- * (deniscerri/ytdlnis, GPL-3.0), {@code util/DownloadQueueUtil.kt} at 1.9.1.1.
- * This implementation is written for 2A DL.
+ * <p>The queue states follow YTDLnis (deniscerri/ytdlnis, GPL-3.0), {@code util/DownloadQueueUtil.kt}
+ * at 1.9.1.1. This implementation is written for 2A DL.
  */
 public class QueueService extends Service {
 
@@ -35,13 +36,23 @@ public class QueueService extends Service {
     private static final String TAG = "A2DL/Queue";
     private static final int NOTIF_ID = 2001;
 
-    private final AtomicBoolean working = new AtomicBoolean(false);
-    private volatile long currentId = -1;
-    private volatile String currentProcess = null;
-    private volatile String currentTitle = "";
-    private volatile int currentPercent = -1;
-    private volatile String currentSpeed = "";
-    private volatile String currentEta = "";
+    /** One item being downloaded right now. Several of these can exist at once. */
+    private static final class Run {
+        final long id;
+        final String title;
+        volatile String process;
+        volatile int percent = -1;
+        volatile String speed = "";
+        volatile String eta = "";
+
+        Run(long id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+    }
+
+    private final AtomicBoolean looping = new AtomicBoolean(false);
+    private final ConcurrentHashMap<Long, Run> runs = new ConcurrentHashMap<>();
     private long lastNotifyAt = 0L;
     private QueueDb db;
 
@@ -96,7 +107,7 @@ public class QueueService extends Service {
             return START_NOT_STICKY;
         }
 
-        if (working.get()) {
+        if (looping.get()) {
             updateNotification();
             return START_STICKY;
         }
@@ -111,8 +122,9 @@ public class QueueService extends Service {
     private void stopItem(long id, String status) {
         if (id < 0) return;
         db.setStatus(id, status);
-        if (id == currentId && currentProcess != null) {
-            Engine.cancel(currentProcess);
+        Run run = runs.get(id);
+        if (run != null && run.process != null) {
+            Engine.cancel(run.process);
         }
         if (QueueItem.STATUS_CANCELED.equals(status)) {
             deleteRecursive(new File(new File(getCacheDir(), "dl"), String.valueOf(id)));
@@ -121,21 +133,38 @@ public class QueueService extends Service {
         updateNotification();
     }
 
+    /** Starts due items until the user's limit is reached, then keeps the loop alive while any run. */
     private void runLoop() {
-        if (!working.compareAndSet(false, true)) return;
-        Thread worker = new Thread(new Runnable() {
+        if (!looping.compareAndSet(false, true)) return;
+        Thread dispatcher = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
                     while (true) {
-                        QueueItem item = db.nextDue(System.currentTimeMillis());
-                        if (item == null) break;
-                        process(item);
+                        if (!NetRules.allowed(QueueService.this)) {
+                            // «واي فاي بس»: hold everything due, visibly, instead of starting on data.
+                            int held = db.markWaitingNetwork();
+                            if (held > 0) {
+                                Diag.log(QueueService.this, "queue: holding " + held + " for Wi-Fi");
+                                QueueBus.notifyChanged();
+                            }
+                            break;
+                        }
+                        int limit = Math.max(1, Concurrency.get(QueueService.this));
+                        while (runs.size() < limit) {
+                            QueueItem next = db.nextDue(System.currentTimeMillis());
+                            if (next == null) break;
+                            startItem(next);
+                        }
+                        if (runs.isEmpty()) break;
+                        try {
+                            Thread.sleep(400);
+                        } catch (InterruptedException interrupted) {
+                            break;
+                        }
                     }
                 } finally {
-                    working.set(false);
-                    currentId = -1;
-                    currentProcess = null;
+                    looping.set(false);
                     QueueBus.notifyChanged();
                     // Anything scheduled for later keeps its own wake-up.
                     Scheduler.ensure(QueueService.this);
@@ -143,19 +172,34 @@ public class QueueService extends Service {
                     stopSelf();
                 }
             }
-        }, "a2dl-queue");
+        }, "a2dl-dispatch");
+        dispatcher.start();
+    }
+
+    private void startItem(final QueueItem item) {
+        String title = item.title == null || item.title.isEmpty() ? item.url : item.title;
+        final Run run = new Run(item.id, title);
+        runs.put(item.id, run);
+        db.setStatus(item.id, QueueItem.STATUS_ACTIVE);
+        QueueBus.notifyChanged();
+        updateNotification();
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    process(item, run);
+                } finally {
+                    runs.remove(item.id);
+                    QueueBus.notifyChanged();
+                    updateNotification();
+                }
+            }
+        }, "a2dl-item-" + item.id);
         worker.start();
     }
 
-    private void process(final QueueItem item) {
-        currentId = item.id;
-        currentTitle = item.title == null || item.title.isEmpty() ? item.url : item.title;
-        currentPercent = -1;
-        currentSpeed = "";
-        currentEta = "";
+    private void process(final QueueItem item, final Run run) {
         db.setStatus(item.id, QueueItem.STATUS_ACTIVE);
-        updateNotification();
-        QueueBus.notifyChanged();
 
         // One stable folder per item: yt-dlp's .part files live here and are what a
         // resume continues from, so it is only deleted after the file is published.
@@ -172,7 +216,6 @@ public class QueueService extends Service {
                 String real = Engine.realTitle(this, item.url);
                 if (!real.isEmpty()) {
                     item.title = real;
-                    currentTitle = real;
                     db.setTitle(item.id, real);
                     QueueBus.notifyChanged();
                     updateNotification();
@@ -210,7 +253,7 @@ public class QueueService extends Service {
             }
         }
         final String processId = "q" + item.id + "-" + System.currentTimeMillis();
-        currentProcess = processId;
+        run.process = processId;
         try {
             if (!Engine.awaitReady(240)) {
                 Diag.log(this, "queue: engine not ready: " + Engine.initError());
@@ -222,14 +265,14 @@ public class QueueService extends Service {
                         @Override
                         public void onProgress(int percent, long etaSeconds, String line) {
                             ProgressParser.Snapshot snapshot = ProgressParser.parse(line);
-                            if (percent >= 0) currentPercent = percent;
-                            if (snapshot.percent >= 0) currentPercent = snapshot.percent;
-                            if (!snapshot.speed.isEmpty()) currentSpeed = snapshot.speed;
-                            if (!snapshot.eta.isEmpty()) currentEta = snapshot.eta;
+                            if (percent >= 0) run.percent = percent;
+                            if (snapshot.percent >= 0) run.percent = snapshot.percent;
+                            if (!snapshot.speed.isEmpty()) run.speed = snapshot.speed;
+                            if (!snapshot.eta.isEmpty()) run.eta = snapshot.eta;
                             long now = System.currentTimeMillis();
                             if (percent < 100 && now - lastNotifyAt < 500) return;
                             lastNotifyAt = now;
-                            db.setProgressDetail(item.id, currentPercent, snapshot.total,
+                            db.setProgressDetail(item.id, run.percent, snapshot.total,
                                     snapshot.speed, snapshot.eta, snapshot.frag);
                             updateNotification();
                             QueueBus.notifyChanged();
@@ -276,7 +319,7 @@ public class QueueService extends Service {
                 }
             }
         } finally {
-            currentProcess = null;
+            run.process = null;
             QueueBus.notifyChanged();
         }
     }
@@ -314,17 +357,29 @@ public class QueueService extends Service {
     }
 
     private void updateNotification() {
-        if (currentId < 0) {
+        if (runs.isEmpty()) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.cancel(NOTIF_ID);
             return;
         }
+        Run first = runs.values().iterator().next();
         int waiting = db.countByStatus(QueueItem.STATUS_QUEUED);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (nm != null) nm.notify(NOTIF_ID, buildNotification(currentTitle, currentPercent, waiting));
+        if (nm != null) nm.notify(NOTIF_ID, buildNotification(notificationTitle(first),
+                first.percent, waiting, first.speed, first.eta, first.id));
+    }
+
+    private String notificationTitle(Run first) {
+        if (runs.size() <= 1) return first.title;
+        return getString(R.string.notif_running_many, runs.size());
     }
 
     private Notification buildNotification(String title, int percent, int waiting) {
+        return buildNotification(title, percent, waiting, "", "", -1L);
+    }
+
+    private Notification buildNotification(String title, int percent, int waiting,
+                                           String speed, String eta, long cancelId) {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             b = new Notification.Builder(this, App.CHANNEL_DOWNLOADS);
@@ -340,8 +395,8 @@ public class QueueService extends Service {
         StringBuilder text = new StringBuilder();
         if (percent >= 0) text.append(percent).append("%");
         else text.append(getString(R.string.preparing));
-        if (currentSpeed != null && !currentSpeed.isEmpty()) text.append(" · ").append(currentSpeed);
-        if (currentEta != null && !currentEta.isEmpty()) text.append(" · باقي ").append(currentEta);
+        if (speed != null && !speed.isEmpty()) text.append(" · ").append(speed);
+        if (eta != null && !eta.isEmpty()) text.append(" · باقي ").append(eta);
         if (waiting > 0) {
             if (text.length() > 0) text.append(" · ");
             text.append(waiting).append(" في الطابور");
@@ -353,13 +408,15 @@ public class QueueService extends Service {
             b.setProgress(0, 0, true);
         }
 
-        Intent cancel = new Intent(this, QueueService.class)
-                .setAction(ACTION_CANCEL)
-                .putExtra(EXTRA_ID, currentId);
-        b.addAction(new Notification.Action.Builder(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                getString(R.string.cancel),
-                PendingIntent.getService(this, 1, cancel, pendingFlags())).build());
+        if (cancelId >= 0) {
+            Intent cancel = new Intent(this, QueueService.class)
+                    .setAction(ACTION_CANCEL)
+                    .putExtra(EXTRA_ID, cancelId);
+            b.addAction(new Notification.Action.Builder(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    getString(R.string.cancel),
+                    PendingIntent.getService(this, 1, cancel, pendingFlags())).build());
+        }
         return b.build();
     }
 
@@ -396,8 +453,9 @@ public class QueueService extends Service {
 
     @Override
     public void onDestroy() {
-        String process = currentProcess;
-        if (process != null) Engine.cancel(process);
+        for (Run run : runs.values()) {
+            if (run.process != null) Engine.cancel(run.process);
+        }
         super.onDestroy();
     }
 }

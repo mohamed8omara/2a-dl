@@ -111,6 +111,53 @@ public final class Engine {
         }
     }
 
+    /**
+     * The videos of a playlist, without downloading anything: each one becomes a queue item of its
+     * own, so the usual progress, resume, formats and scheduling apply to it.
+     */
+    public static List<QueueItem> playlistEntries(Context context, String url) throws Exception {
+        YoutubeDLRequest request = new YoutubeDLRequest(url);
+        request.addOption("--flat-playlist");
+        request.addOption("--dump-single-json");
+        request.addOption("--skip-download");
+        request.addOption("--no-warnings");
+        addCookieOptions(context, request, url);
+        YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, null, null);
+        return parsePlaylist(response.getOut());
+    }
+
+    /** Flat playlist JSON to queue items. Kept separate so it can be tested without the engine. */
+    static List<QueueItem> parsePlaylist(String json) throws Exception {
+        List<QueueItem> out = new java.util.ArrayList<>();
+        if (json == null || json.trim().isEmpty()) return out;
+        org.json.JSONObject root = new org.json.JSONObject(json);
+        org.json.JSONArray entries = root.optJSONArray("entries");
+        if (entries == null) return out;
+        for (int i = 0; i < entries.length(); i++) {
+            org.json.JSONObject entry = entries.optJSONObject(i);
+            if (entry == null) continue;
+            String link = entry.optString("webpage_url", "");
+            if (link.isEmpty()) link = entry.optString("url", "");
+            String id = entry.optString("id", "");
+            if (link.isEmpty() && !id.isEmpty()) {
+                link = "https://www.youtube.com/watch?v=" + id;
+            }
+            if (link.isEmpty() || !link.startsWith("http")) continue;
+            QueueItem item = new QueueItem();
+            item.url = link;
+            String title = entry.optString("title", "");
+            item.title = title.isEmpty() ? link : title;
+            item.kind = FormatSelector.KIND_VIDEO;
+            item.quality = "best";
+            item.container = "auto";
+            item.codec = "auto";
+            item.label = FormatSelector.label(item.kind, item.container, item.quality, item.codec);
+            item.createdAt = System.currentTimeMillis();
+            out.add(item);
+        }
+        return out;
+    }
+
     /** Metadata only: title plus the raw JSON dump of the first item. */
     public static String dumpJson(Context context, String url) throws Exception {
         YoutubeDLRequest request = new YoutubeDLRequest(url);

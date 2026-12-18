@@ -213,9 +213,10 @@ public class QueueDb extends SQLiteOpenHelper {
 
     public List<QueueItem> pending() {
         Cursor c = getReadableDatabase().query(TABLE, null,
-                "status IN (?,?,?,?)",
+                "status IN (?,?,?,?,?)",
                 new String[]{QueueItem.STATUS_ACTIVE, QueueItem.STATUS_QUEUED,
-                        QueueItem.STATUS_PAUSED, QueueItem.STATUS_INTERRUPTED},
+                        QueueItem.STATUS_PAUSED, QueueItem.STATUS_INTERRUPTED,
+                        QueueItem.STATUS_WAITING_NETWORK},
                 null, null, "id ASC");
         return readAll(c);
     }
@@ -249,6 +250,23 @@ public class QueueDb extends SQLiteOpenHelper {
         ContentValues v = new ContentValues();
         v.put("status", QueueItem.STATUS_INTERRUPTED);
         getWritableDatabase().update(TABLE, v, "status=?", new String[]{QueueItem.STATUS_ACTIVE});
+    }
+
+    /** «واي فاي بس»: everything due is held, visibly, instead of starting on mobile data. */
+    public int markWaitingNetwork() {
+        ContentValues v = new ContentValues();
+        v.put("status", QueueItem.STATUS_WAITING_NETWORK);
+        return getWritableDatabase().update(TABLE, v,
+                "status=? AND scheduled_at<=?",
+                new String[]{QueueItem.STATUS_QUEUED, String.valueOf(System.currentTimeMillis())});
+    }
+
+    /** Wi-Fi is back: the held items rejoin the queue. */
+    public int requeueWaitingNetwork() {
+        ContentValues v = new ContentValues();
+        v.put("status", QueueItem.STATUS_QUEUED);
+        return getWritableDatabase().update(TABLE, v, "status=?",
+                new String[]{QueueItem.STATUS_WAITING_NETWORK});
     }
 
     /** Interrupted items go back to the queue, keeping their partial files. */
