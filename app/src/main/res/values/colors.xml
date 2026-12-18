@@ -11,6 +11,8 @@
     <color name="brand_container">#FDE7E9</color>
     <color name="on_brand_container">#7A1119</color>
     <color name="divider">#E6E8EE</color>
+    <color name="switch_off_track">#D6DAE3</color>
+    <color name="switch_off_thumb">#FFFFFF</color>
     <color name="hairline">#E6E8EE</color>
     <color name="ok">#16A34A</color>
     <color name="danger">#E11D2E</color>

@@ -593,12 +593,15 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             public void onConcurrency() {
                 final int[] values = Concurrency.CHOICES;
                 String[] labels = new String[values.length];
+                int checked = 0;
+                int current = Concurrency.get(MainActivity.this);
                 for (int i = 0; i < values.length; i++) {
                     labels[i] = Concurrency.label(MainActivity.this, values[i]);
+                    if (values[i] == current) checked = i;
                 }
                 new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
                         .setTitle(R.string.settings_concurrency)
-                        .setSingleChoiceItems(labels, -1, new android.content.DialogInterface.OnClickListener() {
+                        .setSingleChoiceItems(labels, checked, new android.content.DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(android.content.DialogInterface dialog, int which) {
                                 Concurrency.set(MainActivity.this, values[which]);
@@ -617,12 +620,15 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             public void onSpeedLimit() {
                 final int[] values = Limits.CHOICES;
                 String[] labels = new String[values.length];
+                int checked = 0;
+                int current = Limits.get(MainActivity.this);
                 for (int i = 0; i < values.length; i++) {
                     labels[i] = Limits.label(values[i]);
+                    if (values[i] == current) checked = i;
                 }
                 new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
                         .setTitle(R.string.settings_limit)
-                        .setSingleChoiceItems(labels, -1, new android.content.DialogInterface.OnClickListener() {
+                        .setSingleChoiceItems(labels, checked, new android.content.DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(android.content.DialogInterface dialog, int which) {
                                 Limits.set(MainActivity.this, values[which]);

@@ -100,6 +100,7 @@ public class ScreenshotTest {
         done.finishedAt = now - 3L * 60 * 60 * 1000;
         db.insert(done);
 
+        NetRules.setWifiOnly(androidx.test.core.app.ApplicationProvider.getApplicationContext(), true);
         BrowserStore.addShortcut(androidx.test.core.app.ApplicationProvider.getApplicationContext(),
                 "يوتيوب", "https://www.youtube.com");
         BrowserStore.addShortcut(androidx.test.core.app.ApplicationProvider.getApplicationContext(),

@@ -289,6 +289,15 @@ public final class SettingsView {
         if (toggle != null) {
             final MaterialSwitch control = toggleView;
             control.setVisibility(View.VISIBLE);
+            // Off is the theme's neutral, on is our red: the off state must not read as disabled.
+            int[][] states = new int[][]{
+                    new int[]{android.R.attr.state_checked},
+                    new int[]{}
+            };
+            control.setTrackTintList(new ColorStateList(states, new int[]{
+                    context.getColor(R.color.brand), context.getColor(R.color.switch_off_track)}));
+            control.setThumbTintList(new ColorStateList(states, new int[]{
+                    context.getColor(R.color.brand_text), context.getColor(R.color.switch_off_thumb)}));
             chevronView.setVisibility(View.GONE);
             valueView.setVisibility(View.GONE);
             control.setChecked(toggle.value());
