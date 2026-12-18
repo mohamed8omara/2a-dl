@@ -1659,6 +1659,12 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                     if (browserWeb != null && browserWeb.canGoForward()) browserWeb.goForward();
                 }
             });
+            wireBrowserButton(R.id.browser_shield, new Runnable() {
+                @Override
+                public void run() {
+                    showProtection();
+                }
+            });
             wireBrowserButton(R.id.browser_reload, new Runnable() {
                 @Override
                 public void run() {
