@@ -79,6 +79,12 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private QueueDb db;
     private QueueAdapter queueAdapter;
     private HistoryAdapter historyAdapter;
+    private SelectionBar selBarDownloads;
+    private SelectionBar selBarQueues;
+    private final java.util.Set<Long> selected = new java.util.HashSet<>();
+    private boolean selecting;
+    private List<QueueItem> visibleDownloads = new java.util.ArrayList<>();
+    private List<QueueItem> visibleQueues = new java.util.ArrayList<>();
     private int currentTab = TAB_DOWNLOADS;
 
     @Override
@@ -152,6 +158,21 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             public void onOpenDetail(QueueItem item) {
                 ItemDetailActivity.open(MainActivity.this, item.id);
             }
+
+            @Override
+            public void onLongPress(QueueItem item) {
+                beginSelection(item.id);
+            }
+
+            @Override
+            public void onToggle(QueueItem item) {
+                toggleSelection(item.id);
+            }
+
+            @Override
+            public void onPlay(QueueItem item) {
+                Play.open(MainActivity.this, item);
+            }
         });
 
         downloadsAdapter = new QueueAdapter(new QueueAdapter.Actions() {
@@ -179,6 +200,21 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             public void onOpenDetail(QueueItem item) {
                 ItemDetailActivity.open(MainActivity.this, item.id);
             }
+
+            @Override
+            public void onLongPress(QueueItem item) {
+                beginSelection(item.id);
+            }
+
+            @Override
+            public void onToggle(QueueItem item) {
+                toggleSelection(item.id);
+            }
+
+            @Override
+            public void onPlay(QueueItem item) {
+                Play.open(MainActivity.this, item);
+            }
         });
 
         historyAdapter = new HistoryAdapter(new HistoryAdapter.Actions() {
@@ -196,7 +232,27 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             public void onOpenDetail(QueueItem item) {
                 ItemDetailActivity.open(MainActivity.this, item.id);
             }
+
+            @Override
+            public void onLongPress(QueueItem item) {
+                beginSelection(item.id);
+            }
+
+            @Override
+            public void onToggle(QueueItem item) {
+                toggleSelection(item.id);
+            }
+
+            @Override
+            public void onPlay(QueueItem item) {
+                Play.open(MainActivity.this, item);
+            }
         });
+
+        selBarDownloads = findViewById(R.id.sel_bar_downloads);
+        selBarQueues = findViewById(R.id.sel_bar_queues);
+        if (selBarDownloads != null) selBarDownloads.setListener(selectionListener());
+        if (selBarQueues != null) selBarQueues.setListener(selectionListener());
 
         setupBottomBar();
         setupNewLinkSheet();
@@ -477,6 +533,220 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         });
     }
 
+    // ---- selection ---------------------------------------------------------
+
+    private SelectionBar.Listener selectionListener() {
+        return new SelectionBar.Listener() {
+            @Override
+            public void onClose() {
+                exitSelection();
+            }
+
+            @Override
+            public void onSelectAll() {
+                selectAllVisible();
+            }
+
+            @Override
+            public void onPause() {
+                bulkPause();
+            }
+
+            @Override
+            public void onRetry() {
+                bulkRetry();
+            }
+
+            @Override
+            public void onShare() {
+                bulkShare();
+            }
+
+            @Override
+            public void onDelete() {
+                bulkDelete();
+            }
+
+            @Override
+            public void onOpen() {
+                bulkOpen();
+            }
+
+            @Override
+            public void onPlay() {
+                bulkPlay();
+            }
+        };
+    }
+
+    private void beginSelection(long id) {
+        selecting = true;
+        selected.add(id);
+        applySelection();
+    }
+
+    private void toggleSelection(long id) {
+        if (!selecting) {
+            beginSelection(id);
+            return;
+        }
+        if (!selected.remove(id)) selected.add(id);
+        if (selected.isEmpty()) {
+            exitSelection();
+            return;
+        }
+        applySelection();
+    }
+
+    private void exitSelection() {
+        selecting = false;
+        selected.clear();
+        applySelection();
+    }
+
+    private void selectAllVisible() {
+        selected.clear();
+        for (QueueItem item : currentVisible()) selected.add(item.id);
+        applySelection();
+    }
+
+    private List<QueueItem> currentVisible() {
+        return currentTab == TAB_QUEUES ? visibleQueues : visibleDownloads;
+    }
+
+    private List<QueueItem> selectedItems() {
+        List<QueueItem> out = new java.util.ArrayList<>();
+        try {
+            for (QueueItem item : db.all()) {
+                if (selected.contains(item.id)) out.add(item);
+            }
+        } catch (Throwable tr) {
+            Diag.log(this, "selection read failed: " + tr.getClass().getSimpleName());
+        }
+        return out;
+    }
+
+    private void applySelection() {
+        if (downloadsAdapter != null) downloadsAdapter.setSelection(selecting, selected);
+        if (queueAdapter != null) queueAdapter.setSelection(selecting, selected);
+        if (historyAdapter != null) historyAdapter.setSelection(selecting, selected);
+
+        boolean canPause = false;
+        boolean canRetry = false;
+        boolean canShare = false;
+        for (QueueItem item : selectedItems()) {
+            if (isRunning(item)) canPause = true;
+            if (canRetryItem(item)) canRetry = true;
+            if (QueueItem.STATUS_DONE.equals(item.status) && item.fileUri != null
+                    && !item.fileUri.isEmpty()) {
+                canShare = true;
+            }
+        }
+        List<QueueItem> chosen = selectedItems();
+        boolean canOpen = chosen.size() == 1
+                && QueueItem.STATUS_DONE.equals(chosen.get(0).status)
+                && chosen.get(0).fileUri != null && !chosen.get(0).fileUri.isEmpty();
+        boolean canPlay = chosen.size() == 1 && Play.canPlay(chosen.get(0));
+        int count = selected.size();
+        int total = currentVisible().size();
+        if (selBarDownloads != null) {
+            selBarDownloads.update(selecting, count, total, canPause, canRetry, canShare, count > 0,
+                    canOpen, canPlay);
+        }
+        if (selBarQueues != null) {
+            selBarQueues.update(selecting, count, total, canPause, canRetry, canShare, count > 0,
+                    canOpen, canPlay);
+        }
+    }
+
+    private boolean isRunning(QueueItem item) {
+        return QueueItem.STATUS_ACTIVE.equals(item.status)
+                || QueueItem.STATUS_QUEUED.equals(item.status)
+                || QueueItem.STATUS_PAUSED.equals(item.status)
+                || QueueItem.STATUS_INTERRUPTED.equals(item.status);
+    }
+
+    private boolean canRetryItem(QueueItem item) {
+        return QueueItem.STATUS_ERROR.equals(item.status)
+                || QueueItem.STATUS_CANCELED.equals(item.status)
+                || QueueItem.STATUS_INTERRUPTED.equals(item.status)
+                || QueueItem.STATUS_PAUSED.equals(item.status);
+    }
+
+    private void bulkPause() {
+        List<QueueItem> items = selectedItems();
+        exitSelection();
+        for (QueueItem item : items) {
+            if (isRunning(item)) sendAction(QueueService.ACTION_PAUSE, item.id);
+        }
+        reload();
+    }
+
+    private void bulkRetry() {
+        List<QueueItem> items = selectedItems();
+        exitSelection();
+        for (QueueItem item : items) {
+            if (canRetryItem(item)) sendAction(QueueService.ACTION_RETRY, item.id);
+        }
+        reload();
+    }
+
+    private void bulkDelete() {
+        List<QueueItem> items = selectedItems();
+        exitSelection();
+        for (QueueItem item : items) {
+            try {
+                if (isRunning(item)) sendAction(QueueService.ACTION_CANCEL, item.id);
+                db.delete(item.id);
+            } catch (Throwable tr) {
+                Diag.log(this, "delete failed: " + tr.getClass().getSimpleName());
+            }
+        }
+        reload();
+    }
+
+    private void bulkOpen() {
+        List<QueueItem> items = selectedItems();
+        exitSelection();
+        if (items.size() == 1) openFinished(items.get(0));
+    }
+
+    private void bulkPlay() {
+        List<QueueItem> items = selectedItems();
+        exitSelection();
+        if (items.size() == 1) Play.open(this, items.get(0));
+    }
+
+    private void bulkShare() {
+        List<QueueItem> items = selectedItems();
+        java.util.ArrayList<Uri> uris = new java.util.ArrayList<>();
+        String mime = "*/*";
+        for (QueueItem item : items) {
+            if (!QueueItem.STATUS_DONE.equals(item.status)) continue;
+            if (item.fileUri == null || item.fileUri.isEmpty()) continue;
+            uris.add(Uri.parse(item.fileUri));
+            mime = Media.mimeOf(item.title);
+        }
+        exitSelection();
+        if (uris.isEmpty()) return;
+        try {
+            Intent share;
+            if (uris.size() == 1) {
+                share = new Intent(Intent.ACTION_SEND)
+                        .setType(mime)
+                        .putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            } else {
+                share = new Intent(Intent.ACTION_SEND_MULTIPLE)
+                        .setType(mime)
+                        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            }
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, getString(R.string.action_share)));
+        } catch (Throwable tr) {
+            Diag.log(this, "share failed: " + tr.getClass().getSimpleName());
+        }
+    }
+
     private void sendAction(String action, long id) {
         Intent intent = new Intent(this, QueueService.class)
                 .setAction(action)
@@ -512,9 +782,11 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             if (tvQueuesCount != null) {
                 tvQueuesCount.setText(getString(R.string.queues_count, pending.size()));
             }
+            visibleQueues = pending;
             if (queuesList != null) {
                 queueAdapter.submitGrouped(groupSections(pending));
             }
+            applySelection();
             if (queuesEmpty != null) {
                 queuesEmpty.setVisibility(pending.isEmpty() ? View.VISIBLE : View.GONE);
             }
@@ -523,12 +795,14 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
         maybeWarnNotifications();
         List<QueueItem> shown = filterItems(db.all());
+        visibleDownloads = shown;
         if (downloadsAdapter != null) downloadsAdapter.submit(shown);
         if (tvDownloadsCount != null) {
             tvDownloadsCount.setText(getString(R.string.downloads_count, shown.size()));
         }
         empty.setText(emptyTextForFilter());
         empty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
+        applySelection();
     }
 
     private List<QueueItem> filterItems(List<QueueItem> all) {
@@ -699,6 +973,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     private void selectTab(int tab) {
+        if (selecting && tab != currentTab) exitSelection();
         currentTab = tab;
         reload();
     }
@@ -1422,6 +1697,10 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
 
     @Override
     public void onBackPressed() {
+        if (selecting) {
+            exitSelection();
+            return;
+        }
         if (currentTab == TAB_BROWSE && browserWeb != null && browserWeb.canGoBack()
                 && browserFrame != null && browserFrame.getVisibility() == View.VISIBLE) {
             browserWeb.goBack();

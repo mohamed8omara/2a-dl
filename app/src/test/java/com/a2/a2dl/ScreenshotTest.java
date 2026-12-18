@@ -176,6 +176,30 @@ public class ScreenshotTest {
         capture(controller.get(), "08-format-sheet.png");
     }
 
+    /** Selection mode: a long-press on the first download, then one more row added. */
+    @Test
+    public void captureSelection() throws Exception {
+        seed();
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        View root = activity.getWindow().getDecorView();
+        root.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, W, H);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        androidx.recyclerview.widget.RecyclerView list =
+                activity.findViewById(R.id.list);
+        if (list != null && list.getChildCount() > 0) {
+            list.getChildAt(0).performLongClick();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            if (list.getChildCount() > 1) {
+                list.getChildAt(1).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+        }
+        capture(activity, "09-selection.png");
+    }
+
     @Test
     public void captureMainScreens() throws Exception {
         seed();

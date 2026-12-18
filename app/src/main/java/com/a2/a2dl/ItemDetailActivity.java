@@ -41,6 +41,7 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
     private MaterialButton primary;
     private MaterialButton secondary;
     private MaterialButton open;
+    private MaterialButton play;
     private MaterialButton login;
     private MaterialButton schedule;
 
@@ -65,6 +66,7 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
             mediaUrl = findViewById(R.id.detail_media_url);
             mediaCopy = findViewById(R.id.btn_media_copy);
             mediaShare = findViewById(R.id.btn_media_share);
+            play = findViewById(R.id.detail_play);
             error = findViewById(R.id.detail_error);
             location = findViewById(R.id.detail_location);
             created = findViewById(R.id.detail_created);
@@ -196,6 +198,18 @@ public class ItemDetailActivity extends AppCompatActivity implements QueueBus.Li
                         .putExtra(LoginWebViewActivity.EXTRA_URL, failedUrl));
             }
         });
+
+        if (play != null) {
+            boolean playable = Play.canPlay(item);
+            play.setVisibility(playable ? View.VISIBLE : View.GONE);
+            play.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    QueueItem current = db.get(id);
+                    if (current != null) Play.open(ItemDetailActivity.this, current);
+                }
+            });
+        }
 
         final boolean hasFile = item.fileUri != null && !item.fileUri.isEmpty();
         open.setVisibility(hasFile ? View.VISIBLE : View.GONE);

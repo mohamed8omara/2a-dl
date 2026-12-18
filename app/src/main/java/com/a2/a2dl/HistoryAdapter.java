@@ -23,13 +23,28 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
         void onRetry(QueueItem item);
 
         void onOpenDetail(QueueItem item);
+
+        void onLongPress(QueueItem item);
+
+        void onToggle(QueueItem item);
+
+        void onPlay(QueueItem item);
     }
 
     private final List<QueueItem> items = new ArrayList<>();
     private final Actions actions;
+    private boolean selecting;
+    private java.util.Set<Long> selected = java.util.Collections.emptySet();
 
     public HistoryAdapter(Actions actions) {
         this.actions = actions;
+    }
+
+    /** Selection mode: rows show a check and a tap toggles instead of opening the detail screen. */
+    public void setSelection(boolean active, java.util.Set<Long> ids) {
+        this.selecting = active;
+        this.selected = ids == null ? java.util.Collections.emptySet() : ids;
+        notifyDataSetChanged();
     }
 
     public void submit(List<QueueItem> next) {
@@ -48,7 +63,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
 
     @Override
     public void onBindViewHolder(@NonNull VH holder, int position) {
-        holder.bind(items.get(position), actions);
+        holder.bind(items.get(position), actions, selecting, selected);
     }
 
     @Override
@@ -60,6 +75,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
         private final TextView title;
         private final TextView meta;
         private final View retry;
+        private final android.widget.ImageView check;
         private final SimpleDateFormat format = new SimpleDateFormat("d MMM · HH:mm", new Locale("ar"));
 
         VH(@NonNull View itemView) {
@@ -67,9 +83,11 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
             title = itemView.findViewById(R.id.tv_title);
             meta = itemView.findViewById(R.id.tv_meta);
             retry = itemView.findViewById(R.id.btn_retry);
+            check = itemView.findViewById(R.id.check);
         }
 
-        void bind(final QueueItem item, final Actions actions) {
+        void bind(final QueueItem item, final Actions actions, final boolean selecting,
+                  final java.util.Set<Long> selected) {
             title.setText(item.title == null || item.title.isEmpty() ? item.url : item.title);
 
             StringBuilder info = new StringBuilder(item.label == null ? "" : item.label);
@@ -87,12 +105,37 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
             }
             meta.setText(info.toString());
 
+            final boolean isSelected = selecting && selected.contains(item.id);
+            if (check != null) {
+                check.setVisibility(selecting ? View.VISIBLE : View.GONE);
+                check.setImageResource(isSelected ? R.drawable.ic_check_on : R.drawable.ic_check_off);
+            }
+            if (itemView instanceof com.google.android.material.card.MaterialCardView) {
+                com.google.android.material.card.MaterialCardView card =
+                        (com.google.android.material.card.MaterialCardView) itemView;
+                card.setStrokeWidth(isSelected ? Math.round(2 * itemView.getResources()
+                        .getDisplayMetrics().density) : Math.round(itemView.getResources()
+                        .getDisplayMetrics().density));
+                card.setStrokeColor(itemView.getContext().getColor(
+                        isSelected ? R.color.brand : R.color.hairline));
+                card.setCardBackgroundColor(itemView.getContext().getColor(
+                        isSelected ? R.color.brand_container : R.color.surface));
+            }
+
             if (retry != null) {
-                retry.setVisibility(QueueItem.STATUS_ERROR.equals(item.status) ? View.VISIBLE : View.GONE);
+                boolean failed = QueueItem.STATUS_ERROR.equals(item.status);
+                boolean playable = Play.canPlay(item);
+                boolean show = !selecting && (failed || playable);
+                retry.setVisibility(show ? View.VISIBLE : View.GONE);
+                if (retry instanceof android.widget.TextView) {
+                    ((android.widget.TextView) retry).setText(
+                            failed ? R.string.action_retry : R.string.action_play);
+                }
                 retry.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        actions.onRetry(item);
+                        if (failed) actions.onRetry(item);
+                        else actions.onPlay(item);
                     }
                 });
             }
@@ -100,7 +143,15 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
             itemView.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    actions.onOpenDetail(item);
+                    if (selecting) actions.onToggle(item);
+                    else actions.onOpenDetail(item);
+                }
+            });
+            itemView.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    actions.onLongPress(item);
+                    return true;
                 }
             });
         }

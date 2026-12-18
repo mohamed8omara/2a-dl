@@ -30,6 +30,12 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         void onOpen(QueueItem item);
 
         void onOpenDetail(QueueItem item);
+
+        void onLongPress(QueueItem item);
+
+        void onToggle(QueueItem item);
+
+        void onPlay(QueueItem item);
     }
 
     private static final int TYPE_ITEM = 0;
@@ -37,6 +43,8 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     private final List<Object> rows = new ArrayList<>();
     private final Actions actions;
+    private boolean selecting;
+    private java.util.Set<Long> selected = java.util.Collections.emptySet();
 
     public QueueAdapter(Actions actions) {
         this.actions = actions;
@@ -45,6 +53,13 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     public void submit(List<QueueItem> next) {
         rows.clear();
         if (next != null) rows.addAll(next);
+        notifyDataSetChanged();
+    }
+
+    /** Selection mode: rows show a check and a tap toggles instead of opening the detail screen. */
+    public void setSelection(boolean active, java.util.Set<Long> ids) {
+        this.selecting = active;
+        this.selected = ids == null ? java.util.Collections.emptySet() : ids;
         notifyDataSetChanged();
     }
 
@@ -76,7 +91,7 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         if (holder instanceof HeaderVH) {
             ((HeaderVH) holder).bind(String.valueOf(row));
         } else {
-            ((VH) holder).bind((QueueItem) row, actions);
+            ((VH) holder).bind((QueueItem) row, actions, selecting, selected);
         }
     }
 
@@ -107,6 +122,7 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         private final LinearProgressIndicator progress;
         private final MaterialButton primary;
         private final MaterialButton secondary;
+        private final android.widget.ImageView check;
 
         VH(@NonNull View itemView) {
             super(itemView);
@@ -118,9 +134,11 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             progress = itemView.findViewById(R.id.progress);
             primary = itemView.findViewById(R.id.btn_primary);
             secondary = itemView.findViewById(R.id.btn_secondary);
+            check = itemView.findViewById(R.id.check);
         }
 
-        void bind(final QueueItem item, final Actions actions) {
+        void bind(final QueueItem item, final Actions actions, final boolean selecting,
+                  final java.util.Set<Long> selected) {
             String shownTitle = item.title == null ? "" : item.title.trim();
             if (shownTitle.isEmpty()) {
                 String host = Cookies.hostOf(item.url);
@@ -163,13 +181,41 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
             detail.setVisibility(detailText.isEmpty() ? View.GONE : View.VISIBLE);
             location.setText(itemView.getContext().getString(R.string.settings_folder_value));
 
+            final boolean isSelected = selecting && selected.contains(item.id);
+            if (check != null) {
+                check.setVisibility(selecting ? View.VISIBLE : View.GONE);
+                check.setImageResource(isSelected ? R.drawable.ic_check_on : R.drawable.ic_check_off);
+            }
+            if (itemView instanceof com.google.android.material.card.MaterialCardView) {
+                com.google.android.material.card.MaterialCardView card =
+                        (com.google.android.material.card.MaterialCardView) itemView;
+                card.setStrokeWidth(isSelected ? dp(2) : dp(1));
+                card.setStrokeColor(itemView.getContext().getColor(
+                        isSelected ? R.color.brand : R.color.hairline));
+                card.setCardBackgroundColor(itemView.getContext().getColor(
+                        isSelected ? R.color.brand_container : R.color.surface));
+            }
+
             itemView.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    actions.onOpenDetail(item);
+                    if (selecting) actions.onToggle(item);
+                    else actions.onOpenDetail(item);
+                }
+            });
+            itemView.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    actions.onLongPress(item);
+                    return true;
                 }
             });
 
+            if (selecting) {
+                primary.setVisibility(View.GONE);
+                secondary.setVisibility(View.GONE);
+                return;
+            }
             boolean finished = item.isFinished();
             boolean paused = QueueItem.STATUS_PAUSED.equals(item.status)
                     || QueueItem.STATUS_INTERRUPTED.equals(item.status);
@@ -184,7 +230,18 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                         else actions.onResume(item);
                     }
                 });
-                secondary.setVisibility(View.GONE);
+                if (Play.canPlay(item)) {
+                    secondary.setVisibility(View.VISIBLE);
+                    secondary.setText(R.string.action_play);
+                    secondary.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            actions.onPlay(item);
+                        }
+                    });
+                } else {
+                    secondary.setVisibility(View.GONE);
+                }
             } else if (QueueItem.STATUS_QUEUED.equals(item.status)) {
                 primary.setVisibility(View.GONE);
                 secondary.setVisibility(View.VISIBLE);
@@ -218,6 +275,10 @@ public class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     }
                 });
             }
+        }
+
+        private int dp(int value) {
+            return Math.round(value * itemView.getResources().getDisplayMetrics().density);
         }
 
         private int statusColor(View view, String value) {

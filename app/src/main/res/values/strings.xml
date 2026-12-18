@@ -70,6 +70,13 @@
     <string name="action_cancel">إلغاء</string>
     <string name="action_retry">إعادة محاولة</string>
     <string name="action_open">فتح</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_play">تشغيل</string>
+    <string name="play_failed">مش قادر أشغّل الملف ده</string>
+    <string name="action_delete">حذف</string>
+    <string name="sel_close">إلغاء التحديد</string>
+    <string name="sel_all">تحديد الكل</string>
+    <string name="sel_count">تم تحديد %1$d</string>
 
     <string name="download">تنزيل</string>
     <string name="cancel">إلغاء</string>

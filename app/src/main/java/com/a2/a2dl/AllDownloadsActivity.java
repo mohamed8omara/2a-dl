@@ -52,6 +52,19 @@ public class AllDownloadsActivity extends AppCompatActivity {
             public void onOpenDetail(QueueItem item) {
                 ItemDetailActivity.open(AllDownloadsActivity.this, item.id);
             }
+
+            @Override
+            public void onLongPress(QueueItem item) {
+            }
+
+            @Override
+            public void onToggle(QueueItem item) {
+            }
+
+            @Override
+            public void onPlay(QueueItem item) {
+                Play.open(AllDownloadsActivity.this, item);
+            }
         });
 
         list.setLayoutManager(new LinearLayoutManager(this));
