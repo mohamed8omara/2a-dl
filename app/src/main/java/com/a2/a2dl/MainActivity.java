@@ -1803,6 +1803,17 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         }
     }
 
+    /** The line under the sheet title: the day's counts, or one plain line when nothing was blocked. */
+    private String statusLine(String site) {
+        if (site == null) return getString(R.string.browser_need_page);
+        int[] counts = Blocking.today(this);
+        if (counts[0] + counts[1] + counts[2] == 0) {
+            return getString(R.string.browser_blocked_none);
+        }
+        String raw = getResources().getString(R.string.browser_blocked_here);
+        return String.format(java.util.Locale.US, raw, counts[0], counts[1], counts[2]);
+    }
+
     /** The counter on the tab button. */
     private void renderTabCount() {
         try {
@@ -2333,17 +2344,16 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             final TextView updateState = view.findViewById(R.id.protect_update_state);
             final android.widget.ProgressBar spinner =
                     view.findViewById(R.id.protect_update_spinner);
-            final androidx.appcompat.widget.SwitchCompat adsSwitch =
+            final android.widget.CompoundButton adsSwitch =
                     view.findViewById(R.id.protect_switch_ads);
-            final androidx.appcompat.widget.SwitchCompat trackersSwitch =
+            final android.widget.CompoundButton trackersSwitch =
                     view.findViewById(R.id.protect_switch_trackers);
-            final androidx.appcompat.widget.SwitchCompat malwareSwitch =
+            final android.widget.CompoundButton malwareSwitch =
                     view.findViewById(R.id.protect_switch_malware);
-            final androidx.appcompat.widget.SwitchCompat siteSwitch =
+            final android.widget.CompoundButton siteSwitch =
                     view.findViewById(R.id.protect_switch_site);
 
-            int[] counts = Blocking.today(this);
-            status.setText(getString(R.string.browser_blocked_here, counts[0], counts[1], counts[2]));
+            status.setText(statusLine(site));
 
             adsSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.ADS));
             trackersSwitch.setChecked(Blocking.isOn(this, Blocking.Kind.TRACKERS));
@@ -2356,8 +2366,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             siteSwitch.setEnabled(site != null);
             siteSwitch.setChecked(site != null && !Blocking.isOffFor(this, url));
             if (site == null) {
-                siteSwitch.setVisibility(View.GONE);
-                siteState.setText(R.string.browser_need_page);
+                view.findViewById(R.id.protect_row_site).setVisibility(View.GONE);
             } else {
                 siteState.setText(siteSwitch.isChecked()
                         ? R.string.protect_site_on : R.string.protect_site_off);
@@ -2389,18 +2398,18 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
                                         public void run() {
                                             spinner.setVisibility(View.GONE);
                                             if (result.ok) {
-                                                updateState.setText(getString(
-                                                        R.string.protect_update_ok,
+                                                updateState.setText(String.format(
+                                                        java.util.Locale.US,
+                                                        getResources().getString(
+                                                                R.string.protect_update_ok),
                                                         totalEntries()));
                                             } else {
                                                 updateState.setText(getString(
                                                         R.string.protect_update_failed,
                                                         result.error == null ? "" : result.error));
                                             }
-                                            status.setText(getString(R.string.browser_blocked_here,
-                                                    Blocking.today(MainActivity.this)[0],
-                                                    Blocking.today(MainActivity.this)[1],
-                                                    Blocking.today(MainActivity.this)[2]));
+                                            status.setText(statusLine(Cookies.siteOf(
+                                                    currentPageUrl())));
                                             renderBrowserHome();
                                         }
                                     });
@@ -2415,7 +2424,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
         }
     }
 
-    private void bindProtectSwitch(androidx.appcompat.widget.SwitchCompat view,
+    private void bindProtectSwitch(android.widget.CompoundButton view,
                                    final Blocking.Kind kind,
                                    final com.google.android.material.bottomsheet.BottomSheetDialog sheet) {
         view.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
@@ -2438,11 +2447,13 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     private void showListState(TextView view) {
         long when = Blocking.lastUpdate(this);
         if (when == 0L) {
-            view.setText(getString(R.string.protect_update_never, totalEntries()));
+            view.setText(String.format(java.util.Locale.US,
+                    getResources().getString(R.string.protect_update_never), totalEntries()));
         } else {
             String date = new java.text.SimpleDateFormat("d MMM", new java.util.Locale("ar"))
                     .format(new java.util.Date(when));
-            view.setText(getString(R.string.protect_update_at, date, totalEntries()));
+            view.setText(String.format(java.util.Locale.US,
+                    getResources().getString(R.string.protect_update_at), date, totalEntries()));
         }
     }
 

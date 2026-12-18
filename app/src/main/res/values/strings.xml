@@ -27,7 +27,8 @@
     <string name="browser_no_media">الصفحة دي مش بتعرض لينك ميديا مباشر، فمفيش حاجة اتلقطت. جرّب «نزّل الصفحة»: المحرك بيقرا الصفحة وينزّل الفيديو منها.</string>
     <string name="browser_media_page_row">نزّل الفيديو من لينك الصفحة</string>
     <string name="browser_media_engine_hint">الموقع ده المحرك بينزّله من لينك الصفحة</string>
-    <string name="browser_blocked_here">اتحجب على الصفحه دي: %1$d إعلان · %2$d تتبّع · %3$d موقع ضار</string>
+    <string name="browser_blocked_none">مفيش حاجة اتحجبت على الصفحه دي لسه</string>
+    <string name="browser_blocked_here">اتحجب هنا: %1$d إعلان · %2$d تتبّع · %3$d ضار</string>
     <string name="protect_ads">الإعلانات</string>
     <string name="protect_trackers">التتبّع</string>
     <string name="protect_malware">المواقع الضارة والتصيّد</string>
@@ -287,12 +288,12 @@
     <string name="sheet_signins_title">المواقع المسجّل دخولها</string>
     <string name="sheet_tabs_title">التابات المفتوحة</string>
     <string name="sheet_video_title">فيديو في الصفحة</string>
-    <string name="browser_tabs_title">التابات</string>
+    <string name="browser_tabs_title">التبويبات</string>
     <string name="browser_tabs_close_all">إغلاق الكل</string>
     <string name="browser_tabs_new">+ تبويب جديد</string>
-    <string name="browser_tabs_empty">مفيش تابات مفتوحة</string>
+    <string name="browser_tabs_empty">مفيش تبويبات مفتوحة</string>
     <string name="browser_tabs_new_tab">تبويب جديد</string>
-    <string name="browser_tabs">التابات (%1$d)</string>
+    <string name="browser_tabs">التبويبات (%1$d)</string>
     <string name="browser_fullscreen_exit">خروج من الشاشة الكاملة</string>
 
 </resources>
