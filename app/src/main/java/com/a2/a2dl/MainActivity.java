@@ -564,6 +564,70 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             }
 
             @Override
+            public boolean sponsorBlock() {
+                return SponsorBlock.isOn(MainActivity.this);
+            }
+
+            @Override
+            public void onSponsorBlock(boolean value) {
+                SponsorBlock.setOn(MainActivity.this, value);
+                buildSettings();
+            }
+
+            @Override
+            public String valueSponsorCategories() {
+                StringBuilder out = new StringBuilder();
+                for (String category : SponsorBlock.categories(MainActivity.this)) {
+                    if (out.length() > 0) out.append("، ");
+                    out.append(getString(SponsorBlock.labelRes(category)));
+                }
+                return out.toString();
+            }
+
+            @Override
+            public void onSponsorCategories() {
+                final java.util.List<String> all = java.util.Arrays.asList(SponsorBlock.ALL_CATEGORIES);
+                final java.util.List<String> chosen = SponsorBlock.categories(MainActivity.this);
+                String[] labels = new String[all.size()];
+                boolean[] checked = new boolean[all.size()];
+                for (int i = 0; i < all.size(); i++) {
+                    labels[i] = getString(SponsorBlock.labelRes(all.get(i)));
+                    checked[i] = chosen.contains(all.get(i));
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.sb_categories)
+                        .setMultiChoiceItems(labels, checked,
+                                new android.content.DialogInterface.OnMultiChoiceClickListener() {
+                                    @Override
+                                    public void onClick(android.content.DialogInterface dialog,
+                                                        int which, boolean isChecked) {
+                                        checked[which] = isChecked;
+                                    }
+                                })
+                        .setPositiveButton(R.string.action_save,
+                                new android.content.DialogInterface.OnClickListener() {
+                                    @Override
+                                    public void onClick(android.content.DialogInterface dialog,
+                                                        int which) {
+                                        java.util.List<String> picked = new java.util.ArrayList<>();
+                                        for (int i = 0; i < all.size(); i++) {
+                                            if (checked[i]) picked.add(all.get(i));
+                                        }
+                                        if (picked.isEmpty()) picked.add("sponsor");
+                                        SponsorBlock.setCategories(MainActivity.this, picked);
+                                        buildSettings();
+                                    }
+                                })
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .show();
+            }
+
+            @Override
+            public String valueSponsorCache() {
+                return SponsorBlock.cacheSummary(MainActivity.this);
+            }
+
+            @Override
             public boolean foldersByType() {
                 return Folders.byType(MainActivity.this);
             }

@@ -35,7 +35,7 @@ public final class Favicons {
         }
         Bitmap cached = CACHE.get(host);
         if (cached != null) {
-            view.setImageBitmap(cached);
+            show(view, cached);
             return;
         }
         placeholder(view);
@@ -59,12 +59,21 @@ public final class Favicons {
                     @Override
                     public void run() {
                         if (!host.equals(view.getTag())) return;
-                        if (result != null) view.setImageBitmap(result);
+                        if (result != null) show(view, result);
                         else placeholder(view);
                     }
                 });
             }
         });
+    }
+
+    /**
+     * Draws a site's own icon. The tint that colours the globe would turn a real icon into a
+     * grey silhouette, so it is dropped here and put back by {@link #placeholder} when needed.
+     */
+    private static void show(ImageView view, Bitmap bitmap) {
+        view.setImageTintList(null);
+        view.setImageBitmap(bitmap);
     }
 
     /** The globe every tile starts from, and the one it settles on when a site has no icon. */

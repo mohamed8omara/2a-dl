@@ -39,6 +39,16 @@ public final class SettingsView {
 
         boolean wifiOnly();
 
+        boolean sponsorBlock();
+
+        void onSponsorBlock(boolean value);
+
+        String valueSponsorCategories();
+
+        void onSponsorCategories();
+
+        String valueSponsorCache();
+
         boolean foldersByType();
 
         void onTheme();
@@ -149,6 +159,36 @@ public final class SettingsView {
                     }
                 }, null);
         container.addView(video);
+
+        section(context, container, R.string.section_playback);
+        MaterialCardView playback = card(context);
+        LinearLayout playbackRows = rows(playback);
+        row(context, playbackRows, R.drawable.ic_skip, R.color.brand,
+                R.string.sb_toggle, R.string.sb_toggle_hint, null, false,
+                null, new Toggle() {
+                    @Override
+                    public boolean value() {
+                        return host.sponsorBlock();
+                    }
+
+                    @Override
+                    public void set(boolean value) {
+                        host.onSponsorBlock(value);
+                    }
+                });
+        divider(context, playbackRows);
+        row(context, playbackRows, R.drawable.ic_layers, R.color.warn,
+                R.string.sb_categories, 0, host.valueSponsorCategories(), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        host.onSponsorCategories();
+                    }
+                }, null);
+        divider(context, playbackRows);
+        row(context, playbackRows, R.drawable.ic_folder, R.color.text_muted,
+                R.string.sb_cache_title, 0, host.valueSponsorCache(), false, null, null);
+        container.addView(playback);
 
         section(context, container, R.string.section_look);
         MaterialCardView look = card(context);
