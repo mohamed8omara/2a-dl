@@ -141,7 +141,7 @@ public class BrowserActivity extends AppCompatActivity {
             public void onPageStarted(WebView view, String url, Bitmap icon) {
                 super.onPageStarted(view, url, icon);
                 if (url != null) {
-                    address.setText(url);
+                    address.setText(displayUrl(url));
                     address.setGravity(android.view.Gravity.LEFT);
                     address.post(new Runnable() {
                         @Override
@@ -157,7 +157,7 @@ public class BrowserActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (url != null) {
-                    address.setText(url);
+                    address.setText(displayUrl(url));
                     address.setGravity(android.view.Gravity.LEFT);
                     address.post(new Runnable() {
                         @Override
@@ -191,7 +191,37 @@ public class BrowserActivity extends AppCompatActivity {
         });
     }
 
+    /** The address reads as text until it is tapped: a long URL shows its head, not its tail. */
+    private void editAddress() {
+        address.setFocusable(true);
+        address.setFocusableInTouchMode(true);
+        address.setCursorVisible(true);
+        address.requestFocus();
+        address.setSelection(0, address.getText().length());
+        android.view.inputmethod.InputMethodManager keyboard =
+                (android.view.inputmethod.InputMethodManager)
+                        getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.showSoftInput(address, 0);
+    }
+
+    private void lockAddress() {
+        address.setFocusable(false);
+        address.setFocusableInTouchMode(false);
+        address.setCursorVisible(false);
+        address.clearFocus();
+        android.view.inputmethod.InputMethodManager keyboard =
+                (android.view.inputmethod.InputMethodManager)
+                        getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(address.getWindowToken(), 0);
+    }
+
     private void setupHeader() {
+        address.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                editAddress();
+            }
+        });
         address.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override
             public boolean onEditorAction(TextView view, int actionId, android.view.KeyEvent event) {
@@ -217,6 +247,7 @@ public class BrowserActivity extends AppCompatActivity {
                         web == null ? null : web.getTitle(), url);
                 Toast.makeText(BrowserActivity.this, R.string.browser_shortcut_added,
                         Toast.LENGTH_SHORT).show();
+                renderStar();
             }
         });
     }
@@ -356,6 +387,37 @@ public class BrowserActivity extends AppCompatActivity {
         });
     }
 
+    /** The star is an outline until this page is saved, then filled in the accent colour. */
+    /** What the pill shows: the address without the scheme and «www.», the way browsers do it. */
+    private String displayUrl(String url) {
+        if (url == null) return "";
+        String value = url;
+        if (value.startsWith("https://")) value = value.substring(8);
+        else if (value.startsWith("http://")) value = value.substring(7);
+        if (value.startsWith("www.")) value = value.substring(4);
+        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
+        return value;
+    }
+
+    private void renderStar() {
+        View star = findViewById(R.id.browser_star);
+        if (!(star instanceof ImageView)) return;
+        String url = currentUrl();
+        boolean saved = false;
+        if (!url.isEmpty()) {
+            for (BrowserStore.Entry entry : BrowserStore.shortcuts(this)) {
+                if (BrowserStore.sameUrl(entry.url, url)) {
+                    saved = true;
+                    break;
+                }
+            }
+        }
+        ((ImageView) star).setImageResource(saved
+                ? R.drawable.ic_star : R.drawable.ic_star_outline);
+        ((ImageView) star).setImageTintList(android.content.res.ColorStateList.valueOf(
+                getColor(saved ? R.color.brand : R.color.text)));
+    }
+
     private void renderTabCount() {
         TextView counter = findViewById(R.id.browser_tab_count);
         if (counter != null) counter.setText(String.valueOf(Math.max(1, Tabs.count(this))));
@@ -367,8 +429,10 @@ public class BrowserActivity extends AppCompatActivity {
         if (homeScroll != null) homeScroll.setVisibility(View.VISIBLE);
         address.setText("");
         address.setGravity(android.view.Gravity.START);
+        lockAddress();
         renderHome();
         updateBar();
+        renderStar();
         updateDownloadPill();
     }
 
@@ -380,8 +444,10 @@ public class BrowserActivity extends AppCompatActivity {
             web.setVisibility(View.VISIBLE);
             web.loadUrl(url);
         }
-        address.setText(url);
-        address.setGravity(android.view.Gravity.LEFT);
+        address.setText(displayUrl(url));
+        address.setSelection(0);
+        address.setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
+        lockAddress();
                     address.post(new Runnable() {
                         @Override
                         public void run() {
@@ -392,6 +458,7 @@ public class BrowserActivity extends AppCompatActivity {
         Tabs.open(this, url, Cookies.hostOf(url));
         renderTabCount();
         updateBar();
+        renderStar();
         updateDownloadPill();
     }
 

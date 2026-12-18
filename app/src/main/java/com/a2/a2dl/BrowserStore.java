@@ -70,9 +70,25 @@ public final class BrowserStore {
         List<Entry> next = new ArrayList<>();
         next.add(new Entry(title, url, 0L));
         for (Entry entry : current) {
-            if (!entry.url.equals(url)) next.add(entry);
+            // «https://www.youtube.com» and «https://www.youtube.com/» are the same site.
+            if (!sameUrl(entry.url, url)) next.add(entry);
         }
         write(context, KEY_SHORTCUTS, next);
+    }
+
+    /** True when two addresses point at the same site, whatever the scheme, www or trailing slash. */
+    static boolean sameUrl(String a, String b) {
+        return clean(a).equals(clean(b));
+    }
+
+    private static String clean(String url) {
+        if (url == null) return "";
+        String value = url.trim().toLowerCase(java.util.Locale.US);
+        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
+        if (value.startsWith("https://")) value = value.substring(8);
+        if (value.startsWith("http://")) value = value.substring(7);
+        if (value.startsWith("www.")) value = value.substring(4);
+        return value;
     }
 
     public static void removeShortcut(Context context, String url) {
