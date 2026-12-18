@@ -23,7 +23,10 @@
     <string name="browser_no_shortcuts">لسه مفيش اختصارات. افتح موقع ودوس «أضف الصفحة الحالية».</string>
     <string name="browser_no_recent">لسه مفيش زيارات.</string>
     <string name="browser_media_found">ميديا في الصفحة: %1$d</string>
-    <string name="browser_no_media">مفيش ميديا اتلقطت من الصفحة دي لسه. جرّب تشغّل الفيديو الأول.</string>
+    <string name="browser_no_media_title">مفيش ميديا مباشرة</string>
+    <string name="browser_no_media">الصفحة دي مش بتعرض لينك ميديا مباشر، فمفيش حاجة اتلقطت. جرّب «نزّل الصفحة»: المحرك بيقرا الصفحة وينزّل الفيديو منها.</string>
+    <string name="browser_media_page_row">نزّل الفيديو من لينك الصفحة</string>
+    <string name="browser_media_engine_hint">الموقع ده المحرك بينزّله من لينك الصفحة</string>
     <string name="browser_blocked">اتحجب النهارده: %1$d إعلان · %2$d تتبّع · %3$d موقع ضار</string>
     <string name="browser_protect_off">الحماية مقفولة للموقع ده</string>
     <string name="browser_private_on">وضع خاص: مفيش تسجيل زيارات ولا حفظ كوكيز</string>

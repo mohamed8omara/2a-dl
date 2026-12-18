@@ -1455,15 +1455,34 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     }
 
     private void showFoundMedia() {
+        final String page = currentPageUrl();
+        // YouTube and the other engine-handled sites never expose a direct media request, so
+        // sniffing cannot find anything there: hand the page URL to the engine instead.
+        if (EngineHosts.isHandled(page)) {
+            Diag.log(this, "media: engine-handled page, going to the download sheet");
+            Toast.makeText(this, R.string.browser_media_engine_hint, Toast.LENGTH_SHORT).show();
+            sendLinkToDownload(page);
+            return;
+        }
         final java.util.List<String> found;
         synchronized (browserFound) {
             found = new java.util.ArrayList<>(browserFound);
         }
         if (found.isEmpty()) {
-            Toast.makeText(this, R.string.browser_no_media, Toast.LENGTH_LONG).show();
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.browser_no_media_title)
+                    .setMessage(R.string.browser_no_media)
+                    .setPositiveButton(R.string.browser_download, new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            downloadCurrentPage();
+                        }
+                    })
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show();
             return;
         }
-        final String[] labels = new String[found.size()];
+        final String[] labels = new String[found.size() + 1];
         for (int i = 0; i < found.size(); i++) {
             String url = found.get(i);
             String host = Cookies.hostOf(url);
@@ -1472,11 +1491,16 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             String file = slash >= 0 ? path.substring(slash + 1) : path;
             labels[i] = (host == null ? "" : host) + " · " + file;
         }
+        labels[found.size()] = getString(R.string.browser_media_page_row);
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(getString(R.string.browser_media_found, found.size()))
                 .setItems(labels, new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
+                        if (which >= found.size()) {
+                            downloadCurrentPage();
+                            return;
+                        }
                         sendLinkToDownload(found.get(which));
                     }
                 })
