@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="section_updates">Updates</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_check_updates_hint">Straight from GitHub releases</string>
+    <string name="settings_auto_update">Check automatically every day</string>
+    <string name="settings_auto_update_hint">Once a day when the app opens, from GitHub releases</string>
+</resources>

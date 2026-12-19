@@ -368,6 +368,7 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
     @Override
     protected void onResume() {
         super.onResume();
+        Update.autoCheck(this);
         QueueBus.add(this);
         reload();
         checkClipboard();
@@ -547,6 +548,27 @@ public class MainActivity extends AppCompatActivity implements QueueBus.Listener
             @Override
             public String valueAbout() {
                 return getString(R.string.about_version, BuildConfig.VERSION_NAME);
+            }
+
+            @Override
+            public String valueUpdate() {
+                return Update.statusLine(MainActivity.this);
+            }
+
+            @Override
+            public void onCheckUpdates() {
+                Update.check(MainActivity.this, true);
+            }
+
+            @Override
+            public boolean autoUpdate() {
+                return Update.autoEnabled(MainActivity.this);
+            }
+
+            @Override
+            public void onAutoUpdate(boolean value) {
+                Update.setAutoEnabled(MainActivity.this, value);
+                buildSettings();
             }
 
             @Override

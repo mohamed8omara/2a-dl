@@ -72,6 +72,14 @@ public final class SettingsView {
         void onWifiOnly(boolean value);
 
         void onFoldersByType(boolean value);
+
+        String valueUpdate();
+
+        void onCheckUpdates();
+
+        boolean autoUpdate();
+
+        void onAutoUpdate(boolean value);
     }
 
     /** A row that is on or off. */
@@ -224,6 +232,34 @@ public final class SettingsView {
                     }
                 }, null);
         container.addView(browser);
+
+        section(context, container, R.string.section_updates);
+        MaterialCardView updates = card(context);
+        LinearLayout updateRows = rows(updates);
+        row(context, updateRows, R.drawable.ic_info, R.color.brand,
+                R.string.settings_check_updates, R.string.settings_check_updates_hint,
+                host.valueUpdate(), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        host.onCheckUpdates();
+                    }
+                }, null);
+        divider(context, updateRows);
+        row(context, updateRows, R.drawable.ic_info, R.color.text_muted,
+                R.string.settings_auto_update, R.string.settings_auto_update_hint, null, false,
+                null, new Toggle() {
+                    @Override
+                    public boolean value() {
+                        return host.autoUpdate();
+                    }
+
+                    @Override
+                    public void set(boolean value) {
+                        host.onAutoUpdate(value);
+                    }
+                });
+        container.addView(updates);
 
         section(context, container, R.string.section_about);
         MaterialCardView about = card(context);

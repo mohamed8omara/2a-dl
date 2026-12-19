@@ -227,6 +227,11 @@
     <string name="sb_cat_chapter">فصل</string>
     <string name="section_download">التحميل</string>
     <string name="section_browser">المتصفح</string>
+    <string name="section_updates">التحديثات</string>
+    <string name="settings_check_updates">تحقق من التحديثات</string>
+    <string name="settings_check_updates_hint">من إصدارات جيتهوب مباشرة</string>
+    <string name="settings_auto_update">تحقق تلقائي كل يوم</string>
+    <string name="settings_auto_update_hint">مرة واحدة عند فتح التطبيق، من إصدارات جيتهوب</string>
     <string name="section_about">حول 2A DL</string>
     <string name="playlist_title">لينك قائمة تشغيل</string>
     <string name="playlist_message">اللينك ده قائمة مش فيديو واحد. تحب تنزّل إيه؟</string>
