@@ -321,7 +321,8 @@ public final class Update {
                     if (manual) msg(act, t("أنت على أحدث إصدار.", "You are on the latest version."));
                     return;
                 }
-                offer(act, fr);
+                if (manual) offer(act, fr);
+                else download(act, fr);
             });
         }).start();
     }
@@ -358,9 +359,7 @@ public final class Update {
             install(act);
             return;
         }
-        final AlertDialog[] box = new AlertDialog[1];
-        box[0] = new AlertDialog.Builder(act).setMessage(t("بينزّل… 0%", "Downloading… 0%"))
-                .setCancelable(false).show();
+        final UpdateCard card = UpdateCard.show(act, r.name);
         new Thread(() -> {
             HttpURLConnection h = null;
             boolean ok = false;
@@ -387,12 +386,7 @@ public final class Update {
                             if (pct >= lastPct + 5) {
                                 lastPct = pct;
                                 final int fp = pct;
-                                act.runOnUiThread(() -> {
-                                    try {
-                                        box[0].setMessage(t("بينزّل… " + fp + "%", "Downloading… " + fp + "%"));
-                                    } catch (Exception ignored) {
-                                    }
-                                });
+                                act.runOnUiThread(() -> card.setProgress(fp));
                             }
                         }
                     }
@@ -413,14 +407,11 @@ public final class Update {
             }
             final boolean fok = ok;
             act.runOnUiThread(() -> {
-                try {
-                    box[0].dismiss();
-                } catch (Exception ignored) {
-                }
                 if (!fok) {
-                    msg(act, t("التنزيل ما كملش. جرّب تاني.", "The download did not finish. Try again."));
+                    card.setFailed();
                     return;
                 }
+                card.setReady();
                 install(act);
             });
         }).start();
